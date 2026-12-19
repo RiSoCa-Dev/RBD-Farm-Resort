@@ -1,26 +1,93 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* ------------------------------------------------------------------
+   RBD Farms design tokens: Royal Blue + Sunny Gold + White
+   ------------------------------------------------------------------ */
+@theme {
+  --color-navy-950: #0b2440;
+  --color-navy-900: #0f3053;
+  --color-navy: #123b63;
+  --color-royal: #2478c5;
+  --color-royal-600: #1e67ab;
+  --color-royal-700: #19568f;
+  --color-sky: #4da3df;
+  --color-sky-100: #dcecfa;
+  --color-sun: #f5c542;
+  --color-sun-100: #fdf3d3;
+  --color-gold: #e7ad24;
+  --color-gold-700: #a8790c;
+  --color-pale: #eff6fc;
+  --color-mist: #f5f7fa;
+  --color-ink: #172b43;
+  --color-slate: #718096;
+  --color-line: #e2e8f0;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-success: #15803d;
+  --color-success-50: #ecfdf3;
+  --color-warning: #b45309;
+  --color-warning-50: #fff7e6;
+  --color-danger: #c62828;
+  --color-danger-50: #fdecec;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(18 59 99 / 0.06), 0 8px 24px -12px rgb(18 59 99 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(18 59 99 / 0.06), 0 22px 48px -20px rgb(18 59 99 / 0.35);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white text-ink antialiased;
+    font-family: var(--font-sans);
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-sun);
+    color: var(--color-navy);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .container-page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.2em] text-royal;
+  }
+  .wave-divider {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30c120-20 240-20 360 0s240 20 360 0 240-20 360 0 240 20 360 0v30H0z' fill='%23ffffff'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-area { box-shadow: none !important; border: none !important; }
 }

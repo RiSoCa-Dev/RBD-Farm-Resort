@@ -51,7 +51,7 @@ begin
 
   -- Refund part of a verified payment
   select b.id, p.id into v_booking, v_payment from public.bookings b join public.payments p on p.booking_id = b.id
-  where p.status = 'verified' and p.method = 'cash' and p.amount = 3500 limit 1;
+  where p.status = 'verified' and p.method = 'cash' and p.amount = 3600 limit 1;
   perform tests.claims('cashier@test.local');
   set local role authenticated;
   perform tests.expect_error(format($q$select public.create_refund(%L, 999999, 'cash', 'Too much')$q$, v_booking), '%OVERREFUND%');
@@ -89,12 +89,16 @@ begin
   perform tests.assert(r -> 'financial' is not null and r -> 'financial' <> 'null'::jsonb, 'cashier sees financial dashboard');
   reset role;
 
-  -- Managers get operational, not financial, reports
+  -- Admins (manager role) see financial reports; receptionists do not
   perform tests.claims('manager@test.local');
+  set local role authenticated;
+  perform tests.assert(public.financial_report(current_date, current_date) is not null, 'admin sees financial report');
+  reset role;
+  perform tests.claims('reception@test.local');
   set local role authenticated;
   perform tests.expect_error($q$select public.financial_report(current_date, current_date)$q$, '%PERMISSION_DENIED%');
   r := public.dashboard_summary(v_today - 7, v_today);
-  perform tests.assert(r -> 'financial' = 'null'::jsonb, 'manager dashboard hides money');
+  perform tests.assert(r -> 'financial' = 'null'::jsonb, 'receptionist dashboard hides money');
   perform tests.assert((r #>> '{ops,todays_bookings}')::integer >= 1, 'today bookings counted');
   reset role;
 end $$;

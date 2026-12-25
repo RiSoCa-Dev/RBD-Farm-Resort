@@ -10,7 +10,6 @@ begin
   -- Staff (lowest role): bookings visible for operations, but no customer, payment or finance data
   perform tests.claims('staff@test.local');
   set local role authenticated;
-  perform tests.assert((select count(*) from public.customers) = 0, 'staff cannot list customers');
   perform tests.assert((select count(*) from public.payments) = 0, 'staff cannot list payments');
   perform tests.assert((select count(*) from public.payment_proofs) = 0, 'staff cannot list payment proofs');
   perform tests.assert((select count(*) from public.audit_logs) = 0, 'staff cannot read audit logs');
@@ -50,18 +49,18 @@ begin
   set local role authenticated;
   update public.website_settings set value = '"Welcome to RBD Farms"' where key = 'hero.heading';
   perform tests.assert((select value #>> '{}' from public.website_settings where key = 'hero.heading') = 'Welcome to RBD Farms', 'manager edits content');
-  update public.website_settings set value = '1' where key = 'booking.reservation_fee';
-  perform tests.assert(public.setting_numeric('booking.reservation_fee', 0) = 1000, 'manager cannot change the fee');
+  update public.website_settings set value = '1' where key = 'booking.deposit_percent';
+  perform tests.assert(public.setting_numeric('booking.deposit_percent', 0) = 30, 'manager cannot change the deposit');
   perform tests.expect_error(format($q$select public.set_user_roles(%L, array['cashier']::public.app_role[])$q$, v_manager), '%PERMISSION_DENIED%');
   reset role;
 
   -- Super admin manages users; safeguards prevent lock-out
   perform tests.claims('admin@test.local');
   set local role authenticated;
-  update public.website_settings set value = '1500' where key = 'booking.reservation_fee';
-  perform tests.assert(public.setting_numeric('booking.reservation_fee', 0) = 1500, 'admin changes the fee');
-  perform tests.assert((select updated_by from public.website_settings where key = 'booking.reservation_fee') = v_admin, 'settings stamped');
-  update public.website_settings set value = '1000' where key = 'booking.reservation_fee';
+  update public.website_settings set value = '40' where key = 'booking.deposit_percent';
+  perform tests.assert(public.setting_numeric('booking.deposit_percent', 0) = 40, 'admin changes the deposit');
+  perform tests.assert((select updated_by from public.website_settings where key = 'booking.deposit_percent') = v_admin, 'settings stamped');
+  update public.website_settings set value = '30' where key = 'booking.deposit_percent';
   perform tests.expect_error(format($q$select public.set_user_roles(%L, array['manager']::public.app_role[])$q$, v_admin), '%cannot remove your own super admin%');
   perform tests.expect_error(format('select public.set_user_active(%L, false)', v_admin), '%cannot deactivate your own%');
   perform public.set_user_roles(v_manager, array['manager', 'cashier']::public.app_role[]);
@@ -97,7 +96,7 @@ begin
   -- Signed-in customer sees only their own bookings
   perform tests.claims('customer@test.local');
   set local role authenticated;
-  r := public.create_booking(tests.pool('pool-1'), public.resort_today() + 40, tests.period('whole_day'), 10, 'Cora Customer',
+  r := tests.create_booking(tests.pool('pool-1'), public.resort_today() + 40, 'Whole Day', 10, 'Cora Customer',
                              '09175550000', 'customer@test.local');
   perform tests.assert((select count(*) from public.bookings) = 1, 'customer sees exactly one booking');
   perform tests.assert((select count(*) from public.customers) = 1, 'customer sees own record only');

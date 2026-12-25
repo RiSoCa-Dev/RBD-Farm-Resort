@@ -1,18 +1,18 @@
 # Payment workflow
 
-There is **no live payment gateway**. GCash payments are made by the customer in their own GCash app and verified manually by staff. The system never marks a payment as paid because a screenshot was uploaded.
+There is **no live payment gateway**. Guests pay in their own GCash, Maya or bank app and staff verify by hand. The system never marks a payment as paid because a screenshot was uploaded.
 
 ## Amounts
 
-- **Reservation fee**: setting `booking.reservation_fee` (draft value ₱1,000 — confirm before launch). It is part of the total, not an extra charge. It can never exceed the booking total.
+- **Deposit**: 30% of the total (provisional), set in Settings or per facility. It is part of the total, not an extra charge.
 - **Balance**: total − verified payments + refunds. Shown everywhere from the `booking_balances` view.
 - **Full payment online**: allowed when `booking.allow_full_payment` is on.
 
-## Customer GCash payment
+## Guest payment by GCash, Maya or bank transfer
 
-1. GCash appears as a payment option only after an administrator enters the account name and number (Admin → Settings → GCash).
-2. After booking, the customer sees the GCash details and the amount due.
-3. They upload proof (JPG, PNG, WebP or PDF, max 5 MB) with the GCash reference number.
+1. A method appears only after its account name and number are saved in Admin > Settings.
+2. After booking, the guest sees the account details and the amount due.
+3. They upload proof (JPG, PNG, WebP or PDF, max 5 MB) with the reference number.
 4. The server checks access to the booking, rate-limits uploads, verifies the file by its content (magic bytes), stores it in the private `payment-proofs` bucket with a random name and records a **pending** payment. The booking moves to **Payment Verification** and staff are notified.
 
 ## Staff verification
@@ -36,7 +36,17 @@ Every verified payment has a printable acknowledgement receipt (Admin → Paymen
 
 ## Refunds
 
-**Refund** on the reservation page (needs `refunds.manage`): amount (cannot exceed net paid), method, optional link to the original payment, reference and reason. Refunds are append-only and appear in financial reports. The reservation fee's refundability follows the setting `booking.fee_refundable` (shown as a warning).
+**Refund** on the reservation page (needs `refunds.manage`): amount (cannot exceed net paid), method, optional link to the original payment, reference and reason. Refunds are append-only and appear in financial reports. The deposit's refundability follows the setting `booking.fee_refundable` (shown as a warning).
+
+## Online gateway (prepared, off)
+
+`POST /api/webhooks/paymongo` is ready for PayMongo Checkout and answers 404 until `PAYMONGO_WEBHOOK_SECRET` is set.
+
+- It checks PayMongo's signature on the raw message and refuses messages older than 5 minutes.
+- `record_gateway_payment()` applies each event once. A payment that doesn't match a booking or exceeds the balance goes to staff for review.
+- Test events are refused when `PAYMONGO_LIVE=true`.
+
+**Still to do before using it:** a PayMongo merchant account, a "Pay online" button that creates a Checkout session with the booking reference as `reference_number`, and an end-to-end test in PayMongo's test mode. The webhook follows PayMongo's documentation but has not been tested with PayMongo.
 
 ## Integrity rules (enforced in the database)
 

@@ -1,64 +1,67 @@
 # Admin guide
 
-Sign in at `/auth/login`. You only see the menu items your role allows; the server and database enforce the same rules.
+Sign in at `/auth/login`. The menu shows only what your role allows, and the server and database check every action again.
 
 ## Roles
 
-| Role | Typical use |
+| Role | For |
 | --- | --- |
-| Super Admin | Everything, including users, settings and audit logs. At least one active Super Admin must always exist |
-| Manager | Bookings and approvals, calendar, pools & pricing, maintenance, customers, expenses (incl. void), reports, employees, website content, activity logs |
-| Receptionist | Create and manage bookings, check-ins, customers, calendar |
-| Cashier | Record and verify payments, refunds, expenses, financial reports |
-| Staff | View the calendar and bookings |
+| Owner | Everything, including staff logins and settings. At least one active Owner must exist |
+| Admin | Bookings, approvals, facilities, prices, guests, expenses, reports, website content |
+| Receptionist | Bookings, check-in, guests |
+| Cashier | Payments, refunds, expenses, financial reports |
+| Staff | View bookings and the calendar, scan vouchers and check guests in |
 
-The full permission matrix is on **Users & Permissions**.
+**Users and roles** shows every permission. Give each person their own login.
 
-## Daily routine
+## Every day
 
-1. **Overview** — today's bookings and check-ins, pending reservations, payments waiting for verification, cancellation requests, upcoming check-ins, (with finance access) collections, expenses and balances.
-2. **Payments → Needs verification** — open each payment, check the money really arrived, then Verify or Reject with a reason.
-3. **Bookings** — filter by status, payment state, pool or date; *Cancellation requests* shows customer requests.
-4. **Booking Calendar** — month/week/day views per pool; schedule maintenance from here.
-5. At check-in: open the reservation → **Check in**; record the balance payment; after the stay → **Complete**.
+1. **Overview**: today's bookings, guests per pool session, room and event status, payments to check.
+2. **Payments > Needs verification**: open each one, check in your GCash, Maya or bank app that the money arrived, then verify or reject. A screenshot alone proves nothing.
+3. **Bookings**: confirm pay-at-the-resort requests before their hold runs out.
+4. **Check-in**: scan vouchers at the gate.
 
-## Reservations
+## Check-in
 
-- **New reservation** for walk-ins and phone bookings (same availability rules as online).
-- On a reservation: change status, **Edit** (pool/date/period/guests/notes; discount needs approval rights), **Record payment**, **Refund**, view the payment list, receipts and the full history.
-- Confirming without a verified reservation fee requires an override reason.
+Tap **Scan voucher** and point the camera at the guest's QR code. Any phone's own camera app works too: the code opens this page. You see the booking, the guests and the amount still to collect. Tap **Check in**. The time and your name are saved. Without a QR code, type the booking reference.
 
-## Pools & Facilities
+Only confirmed bookings can be checked in, from the first day of the visit until it ends.
 
-- Edit pool details, main photo, gallery photos and amenities. **Published** controls website visibility; **Bookable** pauses new bookings.
-- **Periods, pricing & holidays**: booking periods, pricing rules (weekend, holiday, seasonal, per period; highest priority wins) and the holiday list. Price changes never alter existing bookings.
-- **Maintenance & blocked dates**: blocks are shown as closed online. If bookings already exist in the range you must write how they will be handled.
-- **Archive** hides a pool without losing its bookings or reports.
+## Bookings
 
-## Customers
+- **New booking** for walk-ins and calls. The same availability and limits apply. Email is optional.
+- **Edit** changes notes. **Change schedule, guests or extras** checks availability and works out the price again.
+- **Confirm** without a verified deposit needs a reason, which is logged.
+- **Record payment** and **Refund** keep permanent records.
+- **New code** makes a new verification code and private link if a guest lost theirs. The old ones stop working.
+- Guests are emailed when a booking is confirmed, rejected or cancelled, if email is set up and they gave an address. The reason you type is included.
 
-Search by name, mobile or email. The profile shows contact details, internal notes, booking history, lifetime paid amount, outstanding balance and whether they are a repeat customer. Export requires `customers.export`.
+## Facilities
 
-## Expenses
+The six facilities are fixed. For each one you can edit text, prices, limits, photos and:
 
-Add expenses with category, amount, date, method, vendor and an optional receipt (stored privately). Expenses are never deleted: managers/admins **void** mistakes with a reason; voided items stay visible but leave the totals. Manage categories with **Categories**.
+- **Open**: turn off to stop new bookings for now. **Shown on the website**: turn off to hide its details.
+- **Packages** (private pool, event area), **Sessions** (public pool), **Optional extras**.
+- **Opening hours** for each day of the week.
+- **Special dates**: close for one day, or change that day's hours or guest limit.
+- **Photos**: the star makes a photo the main one.
 
-## Reports
+**Block dates** closes a facility for maintenance or private use. If bookings overlap, you must write how you will handle those guests.
 
-Choose a date range (presets or custom). Operational: bookings by status and source, guests served, occupancy per pool. Financial: cash in/out over time, received by method, bookings per period, expenses by category, revenue by pool, refunds. Export CSV or print.
+Prices are covered in the [pricing guide](PRICING-GUIDE.md).
 
-## Website Content
+## Website content
 
-Resort details and contact information (blank fields are hidden on the site), hero text and photo, booking text and policies, gallery uploads and albums, amenities, and contact-form messages.
-
-## Users & Permissions
-
-Add staff accounts by email invitation or with a temporary password (share privately; never share one account between people). Change roles or deactivate accounts; you cannot deactivate yourself or remove the last Super Admin.
-
-## Notifications & Activity Logs
-
-Notifications update live while the admin is open. The email delivery log shows whether each email was sent, failed or skipped (email not configured). **Activity Logs** record every important change with who made it; entries cannot be edited.
+- **Website text**: resort details, contact, map location, home page welcome, policies. Blank contact fields stay hidden.
+- **Announcements**: shown on the home page between the dates you set.
+- **Gallery**: upload, caption, reorder, hide, add a video link, choose home page photos. Untick **3D concept** only on real photos.
+- **Reviews**: add only real reviews. The two samples are marked as samples; delete them before launch.
+- **Questions**, **Amenities**, **Contact messages**.
 
 ## Settings
 
-Booking mode, reservation fee, payment window, notice and advance limits, payment methods, refundability, online cancellation, auto-confirm, staff alert email, and the GCash receiving account. The **Launch checklist** tracks owner confirmations of all draft values.
+Deposit, hold times, notice, how far ahead guests can book, cancellation, payment methods, payment instructions, provisional rates note, and the GCash, Maya and bank accounts with QR codes. Saving an account turns its method on. Clearing it turns it off. The **launch checklist** lists everything still to confirm.
+
+## Reports, expenses, logs
+
+**Reports** covers bookings, occupancy, income, expenses and balances, with CSV and print. Expenses are never deleted, only voided with a reason. The **Activity log** records who changed what.

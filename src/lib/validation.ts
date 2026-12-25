@@ -50,6 +50,7 @@ export const selectionSchema = z
     children: count(500).optional(),
     toddlers: count(100).optional(),
     addon_ids: z.array(uuid).max(20).optional(),
+    cottages: count(200).optional(),
     promo_code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, "That promo code doesn't look right.").optional(),
   })
   .strip();
@@ -144,6 +145,8 @@ export const facilitySchema = z
     capacityMax: z.coerce.number().int().min(1).max(500),
     depthLabel: z.string().trim().max(40).default(""),
     basePrice: pesoAmount({ allowZero: true }),
+    cottagePrice: pesoAmount({ allowZero: true }),
+    cottageCount: z.coerce.number("Enter a number.").int().min(0).max(200),
     childPrice: optionalPeso,
     freeChildAge: z.coerce.number().int().min(0).max(17),
     includedGuests: optionalInt(1, 500),

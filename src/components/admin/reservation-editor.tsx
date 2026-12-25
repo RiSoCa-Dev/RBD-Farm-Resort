@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { PartyFields, ScheduleFields } from "@/components/booking/reservation-fields";
 import { SelectField, TextField } from "@/components/ui/fields";
 import { useQuote } from "@/hooks/use-quote";
-import { toSelection, type Draft } from "@/lib/draft";
+import { toSelection, type Draft, type Way } from "@/lib/draft";
 import { isBookable } from "@/lib/facilities";
 import { peso } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -14,14 +14,18 @@ import type { Pool } from "@/types";
 export function ReservationEditor({ catalog, today, facilityId, initial, editing, onFacilityChange }: { catalog: BookingCatalog; today: string; facilityId?: string; initial: Draft; editing?: string; onFacilityChange?: (f: Pool | undefined) => void }) {
   const facilities = catalog.facilities.filter((f) => isBookable(f) && f.is_active);
   const [id, setId] = useState(facilities.some((f) => f.id === facilityId) ? facilityId! : (facilities[0]?.id ?? ""));
-  const [draft, setDraft] = useState<Draft>(initial);
+  const [choices, setDraft] = useState<Draft>(initial);
   const facility = facilities.find((f) => f.id === id);
   const packages = catalog.packages.filter((p) => p.is_active || p.id === initial.packageId);
+  const own = packages.filter((p) => p.pool_id === id);
+  // With a single package there is nothing to choose, so it is already picked.
+  const draft = !choices.packageId && own.length === 1 ? { ...choices, packageId: own[0].id } : choices;
   const addons = catalog.addons.filter((a) => a.is_active || initial.addonIds.includes(a.id));
   const selection = facility ? toSelection(facility, draft) : null;
   const { quote, error, loading } = useQuote(facility?.id, selection, true, editing);
+  const onChange = useCallback((patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch })), []);
   if (!facility) return <p className="text-sm text-slate">No facility is open for booking.</p>;
-  const fields = { facility, packages, addons, draft, staff: true, editing, onChange: (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch })) };
+  const fields = { facility, packages, addons, draft, staff: true, editing, onChange };
   return (
     <div className="space-y-5">
       <input type="hidden" name="facilityId" value={id} />
@@ -33,7 +37,7 @@ export function ReservationEditor({ catalog, today, facilityId, initial, editing
           value={id}
           onChange={(e) => {
             setId(e.target.value);
-            setDraft((d) => ({ ...d, periodId: "", packageId: "", startTime: "", extraHours: 0, addonIds: [] }));
+            setDraft((d) => ({ ...d, periodId: "", packageId: "", startTime: "", extraHours: 0, addonIds: [], cottages: 0 }));
             onFacilityChange?.(facilities.find((f) => f.id === e.target.value));
           }}
         >
@@ -43,6 +47,12 @@ export function ReservationEditor({ catalog, today, facilityId, initial, editing
         </SelectField>
         <TextField name="_date" label={facility.kind === "room" ? "Check-in date" : "Date"} type="date" min={today} value={draft.date} onChange={(e) => fields.onChange({ date: e.target.value, periodId: "", startTime: "" })} />
       </div>
+      {facility.kind === "public_pool" ? (
+        <SelectField name="_way" label="Booking type" value={draft.way} onChange={(e) => onChange({ way: e.target.value as Way, periodId: "", packageId: "", startTime: "", cottages: 0 })}>
+          <option value="walk_in">Walk-in guests (entrance per person)</option>
+          <option value="exclusive">Whole pool (exclusive reservation)</option>
+        </SelectField>
+      ) : null}
       {draft.date ? <ScheduleFields {...fields} /> : null}
       <PartyFields {...fields} />
       <TextField name="_promo" label="Promo code (optional)" value={draft.promoCode} autoCapitalize="characters" autoComplete="off" onChange={(e) => fields.onChange({ promoCode: e.target.value.trim().toUpperCase() })} />

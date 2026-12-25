@@ -40,6 +40,7 @@ psql "$SUPABASE_DB_URL" -f supabase/seed.sql
 | `20261225000001_facilities.sql` | The six facilities, packages, extras, sessions, special dates, promotions, announcements, reviews, FAQs, check-in records |
 | `20261225000002_reservation_engine.sql` | Availability, prices, bookings for all facilities, QR check-in, reminders |
 | `20261225000003_reports_and_privileges.sql` | Dashboard and reports, gateway payments, function permissions |
+| `20261226000001_official_prices.sql` | Official prices, whole-pool reservations, walk-in entrance and cottages |
 | `seed.sql` | **Draft** settings, amenities, expense categories, launch checklist |
 
 The seed creates **no user accounts and no passwords**.

@@ -254,12 +254,12 @@ function TodayAtTheResort({ s }: { s: Snapshot }) {
   return (
     <section aria-label="Today at the resort" className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       <Card>
-        <CardHeader title="Public pool" description="Guests booked in each session" />
+        <CardHeader title="Public pool" description="Walk-in guests in each session" />
         <CardBody className="space-y-3">
           {s.sessions.length === 0 ? <p className="text-sm text-slate">No sessions today.</p> : null}
           {s.sessions.map((x) => (
             <div key={x.name}>
-              <div className="flex justify-between text-sm"><span className="font-medium text-forest">{x.name}</span><span className="tabular-nums text-slate">{x.status === "closed" ? "Closed" : `${x.booked} of ${x.capacity}`}</span></div>
+              <div className="flex justify-between text-sm"><span className="font-medium text-forest">{x.name}</span><span className="tabular-nums text-slate">{x.status === "closed" ? "Closed" : x.status === "reserved" ? "Whole pool reserved" : `${x.booked} of ${x.capacity}`}</span></div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ivory"><div className="h-full rounded-full bg-aqua-700" style={{ width: `${Math.min(100, (x.booked / Math.max(1, x.capacity)) * 100)}%` }} /></div>
             </div>
           ))}

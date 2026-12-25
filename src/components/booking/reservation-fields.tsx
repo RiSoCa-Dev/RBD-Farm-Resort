@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Minus, Moon, Plus, Sun, Sunrise, Sunset } from "lucide-react";
-import { draftMinutes, needsStartTime, type Draft } from "@/lib/draft";
+import { draftMinutes, isWalkIn, usesPackage, type Draft } from "@/lib/draft";
 import { addDays } from "@/lib/dates";
+import { guestRange } from "@/lib/facilities";
 import { formatClock, formatDate, formatDuration, formatTime, peso } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
@@ -75,13 +76,21 @@ function useDay(facilityId: string, date: string, minutes: number | null, staff:
   return { day: current?.data ?? null, error: current?.error ?? null, loading: Boolean(key) && !current };
 }
 
+const slotTime = (at: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Manila" }).format(new Date(at));
+
 const SESSION_ICON = [Sunrise, Sun, Sunset];
 
 /** Step 3: session, package with start time, or number of nights. */
 export function ScheduleFields({ facility, packages, draft, onChange, staff = false, editing }: FieldsProps) {
   const own = packages.filter((p) => p.pool_id === facility.id);
-  const minutes = needsStartTime(facility.kind) ? draftMinutes(draft, own) : null;
+  const minutes = usesPackage(facility.kind, draft.way) ? draftMinutes(draft, own) : null;
   const { day, error, loading } = useDay(facility.id, facility.kind === "room" ? "" : draft.date, minutes, staff, editing);
+  const wholeDay = minutes === 1440;
+  const only = wholeDay && day?.slots?.length === 1 && day.slots[0].status === "available" ? slotTime(day.slots[0].start_at) : null;
+  // A whole-day reservation has one possible time, so there is nothing to choose.
+  useEffect(() => {
+    if (only && draft.startTime !== only) onChange({ startTime: only });
+  }, [only, draft.startTime, onChange]);
   const skeleton = (
     <div className="grid gap-3" aria-hidden="true">
       {[0, 1, 2].map((i) => (
@@ -110,13 +119,14 @@ export function ScheduleFields({ facility, packages, draft, onChange, staff = fa
     );
   }
 
-  if (facility.kind === "public_pool") {
+  if (isWalkIn(facility.kind, draft.way)) {
     return (
       <fieldset aria-busy={loading}>
         <legend className="sr-only">Swimming session</legend>
         {error ? <p role="alert" className="rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger">{error}</p> : null}
         {loading ? skeleton : null}
         {day && !day.sessions?.length ? <p className="rounded-2xl bg-mist p-5 text-slate">There are no sessions on this date. Please choose another day.</p> : null}
+        {day?.sessions?.length && day.sessions.every((s) => s.status === "reserved") ? <p className="mb-3 rounded-2xl bg-mist p-5 text-slate">A group has reserved the whole pool on this date, so there is no walk-in entrance. Please choose another day.</p> : null}
         <div className="grid gap-3">
           {day?.sessions?.map((s, i) => {
             const open = s.status === "available" || s.status === "limited";
@@ -131,7 +141,7 @@ export function ScheduleFields({ facility, packages, draft, onChange, staff = fa
                   <span className="block text-sm text-slate">{formatClock(s.start_at)} to {formatClock(s.end_at)}</span>
                 </span>
                 <span className={cn("text-right text-sm font-medium", s.status === "limited" ? "text-warning" : open ? "text-success" : "text-slate")}>
-                  {open ? (s.status === "limited" ? `${s.remaining} places left` : "Available") : s.status === "past" ? "Ended" : s.status === "full" ? "Full" : "Closed"}
+                  {open ? (s.status === "limited" ? `${s.remaining} places left` : "Available") : s.status === "past" ? "Ended" : s.status === "full" ? "Full" : s.status === "reserved" ? "Reserved" : "Closed"}
                 </span>
               </label>
             );
@@ -156,27 +166,28 @@ export function ScheduleFields({ facility, packages, draft, onChange, staff = fa
                   <span className="font-semibold text-forest">{p.name}</span>
                   <span className="font-semibold text-palm">{peso(p.price, { whole: true })}</span>
                 </span>
-                <span className="mt-1 block text-sm text-slate">{formatDuration(p.duration_minutes)}. {p.description}</span>
+                <span className="mt-1 block text-sm text-slate">{formatDuration(p.duration_minutes)}, {guestRange(facility, p).replace("Up to", "up to")}. {p.description}</span>
               </label>
             );
           })}
           {own.length === 0 ? <p className="text-slate">No packages are open right now. Please contact us.</p> : null}
         </div>
       </fieldset>
-      {draft.packageId && facility.max_extra_hours > 0 ? (
+      {draft.packageId && !wholeDay && facility.max_extra_hours > 0 ? (
         <div className="rounded-2xl border border-line bg-white px-5 py-1">
           <Stepper label="Extra hours" hint={`${peso(facility.extra_hour_price, { whole: true })} per hour`} value={draft.extraHours} max={facility.max_extra_hours} onChange={(extraHours) => onChange({ extraHours, startTime: "" })} />
         </div>
       ) : null}
       {draft.packageId ? (
         <fieldset aria-busy={loading}>
-          <legend className="mb-3 font-medium text-forest">Start time</legend>
+          <legend className="mb-3 font-medium text-forest">{wholeDay ? "Your time" : "Start time"}</legend>
           {error ? <p role="alert" className="rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger">{error}</p> : null}
           {loading ? <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <div key={i} className="skeleton h-12" />)}</div> : null}
           {day && !slots.length ? <p className="rounded-2xl bg-mist p-5 text-slate">{day.note || "Nothing fits this length on this date. Try a shorter package or another day."}</p> : null}
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {wholeDay && slots.length && !only ? <p className="mb-3 rounded-2xl bg-mist p-5 text-slate">{slots[0].status === "booked" ? (facility.kind === "public_pool" ? "Guests have already booked this date, so the whole pool can't be reserved." : "This date is already reserved.") : "This date can't be reserved."} Please choose another day.</p> : null}
+          <div className={cn("grid gap-2", !wholeDay && "grid-cols-3 sm:grid-cols-4")}>
             {slots.map((s) => {
-              const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Manila" }).format(new Date(s.start_at));
+              const time = slotTime(s.start_at);
               const open = s.status === "available";
               const picked = draft.startTime === time;
               return (
@@ -189,15 +200,15 @@ export function ScheduleFields({ facility, packages, draft, onChange, staff = fa
                   onClick={() => { haptic(); onChange({ startTime: time }); }}
                   className={cn("h-12 rounded-xl border-2 bg-white text-sm font-semibold tabular-nums transition-colors", picked ? "border-forest bg-forest text-ivory" : "border-line text-forest hover:border-palm/50", !open && "border-transparent bg-mist text-slate/50 line-through hover:border-transparent")}
                 >
-                  {formatClock(s.start_at)}
+                  {wholeDay ? `${formatClock(s.start_at)} to ${formatClock(s.end_at)}` : formatClock(s.start_at)}
                 </button>
               );
             })}
           </div>
-          {draft.startTime && slots.length ? (
+          {draft.startTime && slots.length && !wholeDay ? (
             <p className="mt-3 text-sm text-slate">
               {(() => {
-                const s = slots.find((x) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Manila" }).format(new Date(x.start_at)) === draft.startTime);
+                const s = slots.find((x) => slotTime(x.start_at) === draft.startTime);
                 return s ? `Yours from ${formatClock(s.start_at)} to ${formatClock(s.end_at)}.` : null;
               })()}
             </p>
@@ -209,11 +220,14 @@ export function ScheduleFields({ facility, packages, draft, onChange, staff = fa
 }
 
 /** Party size and optional extras. */
-export function PartyFields({ facility, addons, draft, onChange }: FieldsProps) {
+export function PartyFields({ facility, packages, addons, draft, onChange }: FieldsProps) {
   const own = addons.filter((a) => a.pool_id === facility.id);
   const total = draft.adults + draft.children + draft.toddlers;
-  const left = Math.max(0, facility.capacity_max - total);
-  const pool = facility.kind === "public_pool";
+  const pack = usesPackage(facility.kind, draft.way) ? packages.find((p) => p.id === draft.packageId) : undefined;
+  const limit = pack?.max_guests ?? facility.capacity_max;
+  const left = Math.max(0, limit - total);
+  const pool = isWalkIn(facility.kind, draft.way);
+  const freeAge = facility.free_child_age;
   const simple = facility.kind === "event_area";
   return (
     <div className="space-y-4">
@@ -222,28 +236,34 @@ export function PartyFields({ facility, addons, draft, onChange }: FieldsProps) 
           <div className="flex items-center justify-between gap-4 py-3">
             <label htmlFor="attendees" className="font-medium text-forest">
               Expected guests
-              <span className="block text-sm font-normal text-slate">Up to {facility.capacity_max}</span>
+              <span className="block text-sm font-normal text-slate">Up to {limit}</span>
             </label>
             <input
               id="attendees"
               type="number"
               inputMode="numeric"
               min={1}
-              max={facility.capacity_max}
+              max={limit}
               value={draft.adults || ""}
-              onChange={(e) => onChange({ adults: Math.min(facility.capacity_max, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })}
+              onChange={(e) => onChange({ adults: Math.min(limit, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })}
               className="h-12 w-24 rounded-xl border border-line bg-white text-center text-lg font-semibold tabular-nums text-forest"
             />
           </div>
         ) : (
           <>
             <Stepper label="Adults" hint={pool ? `${peso(facility.base_price, { whole: true })} each` : undefined} value={draft.adults} min={1} max={draft.adults + left} onChange={(adults) => onChange({ adults })} />
-            <Stepper label="Children" hint={pool ? `${peso(facility.child_price ?? facility.base_price, { whole: true })} each, ages ${facility.free_child_age + 1} and up` : `Ages ${facility.free_child_age + 1} and up`} value={draft.children} max={draft.children + left} onChange={(children) => onChange({ children })} />
-            <Stepper label={`Ages ${facility.free_child_age} and below`} hint={pool ? "Free, with a paying adult" : undefined} value={draft.toddlers} max={draft.toddlers + left} onChange={(toddlers) => onChange({ toddlers })} />
+            <Stepper label="Children" hint={pool ? `${peso(facility.child_price ?? facility.base_price, { whole: true })} each${freeAge ? `, ages ${freeAge + 1} and up` : ""}` : freeAge ? `Ages ${freeAge + 1} and up` : undefined} value={draft.children} max={draft.children + left} onChange={(children) => onChange({ children })} />
+            {freeAge ? <Stepper label={`Ages ${freeAge} and below`} hint={pool ? "Free, with a paying adult" : undefined} value={draft.toddlers} max={draft.toddlers + left} onChange={(toddlers) => onChange({ toddlers })} /> : null}
           </>
         )}
       </div>
-      {facility.kind === "room" && facility.included_guests ? (
+      {pool && facility.cottage_count > 0 ? (
+        <div className="rounded-2xl border border-line bg-white px-5 py-1">
+          <Stepper label="Cottages (optional)" hint={`${peso(facility.cottage_price, { whole: true })} each`} value={draft.cottages} max={facility.cottage_count} onChange={(cottages) => onChange({ cottages })} />
+        </div>
+      ) : null}
+      {pack ? <p className="text-sm text-slate">{peso(pack.price, { whole: true })} for the whole group, {guestRange(facility, pack).replace("Up to", "up to")}.{facility.kind === "public_pool" ? " No entrance or cottage fees." : ""}</p> : null}
+      {facility.kind === "room" && facility.included_guests && facility.extra_guest_price > 0 ? (
         <p className="text-sm text-slate">
           The rate is good for {facility.included_guests} guests. Each additional guest is {peso(facility.extra_guest_price, { whole: true })} per night, up to {facility.capacity_max} guests in total.
         </p>

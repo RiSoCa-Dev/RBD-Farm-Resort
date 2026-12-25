@@ -12,7 +12,7 @@ import { Section } from "@/components/public/section";
 import { JsonLd, faqJsonLd, resortJsonLd } from "@/components/public/structured-data";
 import { ResortImage } from "@/components/shared/resort-image";
 import { Button } from "@/components/ui/button";
-import { priceLine, rateRows } from "@/lib/facilities";
+import { ASK_LABEL, isPriced, priceLine, rateRows } from "@/lib/facilities";
 import { formatDate, peso } from "@/lib/format";
 import { getPublicSettings } from "@/lib/settings";
 import { explorerData } from "@/server/explorer";
@@ -125,9 +125,9 @@ export default async function HomePage() {
                       ))}
                     </dl>
                     {pool.kind === "public_pool" && sessions.length ? (
-                      <p className="mt-4 text-sm text-ivory/70">{sessions.filter((x) => x.pool_id === pool.id).map((x) => x.name.replace(" Session", "")).join(", ")} sessions daily.</p>
+                      <p className="mt-4 text-sm text-ivory/70">{sessions.filter((x) => x.pool_id === pool.id).map((x) => x.name.replace(" Session", "")).join(", ")} walk-in sessions daily, when the pool isn&apos;t reserved.</p>
                     ) : null}
-                    <Button asChild variant="book" size="lg" className="mt-8"><Link href={`/book?facility=${pool.slug}`}>{pool.kind === "public_pool" ? "Book a swim" : "Reserve the pool"}</Link></Button>
+                    <Button asChild variant="book" size="lg" className="mt-8"><Link href={`/book?facility=${pool.slug}`}>{pool.kind === "public_pool" ? "Book the public pool" : "Reserve the pool"}</Link></Button>
                   </Reveal>
                 </div>
               ) : null,
@@ -164,7 +164,7 @@ export default async function HomePage() {
               <p className="mt-4 text-lg leading-relaxed text-slate">{f.description || f.short_description}</p>
               <PriceText facility={f} packages={packages} />
               <div className="mt-7 flex flex-wrap gap-2">
-                <Button asChild size="lg"><Link href={`/book?facility=${f.slug}`}>{f.kind === "room" ? "Book the room" : "Book your event"}</Link></Button>
+                <Button asChild size="lg">{isPriced(f, packages) ? <Link href={`/book?facility=${f.slug}`}>{f.kind === "room" ? "Book the room" : "Book your event"}</Link> : <Link href="/contact">{ASK_LABEL}</Link>}</Button>
                 <Button asChild size="lg" variant="ghost"><Link href={`/facilities/${f.slug}`}>See details</Link></Button>
               </div>
             </Reveal>

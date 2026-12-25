@@ -1,9 +1,13 @@
 import type { FacilityKind, Pool, PricePackage, Selection } from "@/types";
 import { addDays } from "./dates.ts";
 
+/** The public pool is booked by the person (walk-in) or as a whole (exclusive). */
+export type Way = "walk_in" | "exclusive";
+
 /** What the booking screens edit. Converted to a Selection once it is complete. */
 export interface Draft {
   date: string;
+  way: Way;
   nights: number;
   periodId: string;
   packageId: string;
@@ -13,11 +17,13 @@ export interface Draft {
   children: number;
   toddlers: number;
   addonIds: string[];
+  cottages: number;
   promoCode: string;
 }
 
 export const EMPTY_DRAFT: Draft = {
   date: "",
+  way: "walk_in",
   nights: 1,
   periodId: "",
   packageId: "",
@@ -27,20 +33,26 @@ export const EMPTY_DRAFT: Draft = {
   children: 0,
   toddlers: 0,
   addonIds: [],
+  cottages: 0,
   promoCode: "",
 };
 
-export const needsStartTime = (kind: FacilityKind) => kind === "private_pool" || kind === "event_area";
+/** True when the booking reserves the whole facility through a package. */
+export const usesPackage = (kind: FacilityKind, way: Way) => kind === "private_pool" || kind === "event_area" || (kind === "public_pool" && way === "exclusive");
+/** True for a walk-in visit, the only booking with entrance and cottage fees. */
+export const isWalkIn = (kind: FacilityKind, way: Way) => kind === "public_pool" && way === "walk_in";
 
 /** Minutes the guest will use the facility, or null while no package is chosen. */
 export function draftMinutes(draft: Draft, packages: PricePackage[]): number | null {
   const pack = packages.find((p) => p.id === draft.packageId);
-  return pack ? pack.duration_minutes + draft.extraHours * 60 : null;
+  if (!pack) return null;
+  // A whole-day package already covers every hour.
+  return pack.duration_minutes === 1440 ? 1440 : pack.duration_minutes + draft.extraHours * 60;
 }
 
 export function scheduleComplete(facility: Pool, draft: Draft): boolean {
   if (!draft.date) return false;
-  if (facility.kind === "public_pool") return Boolean(draft.periodId);
+  if (isWalkIn(facility.kind, draft.way)) return Boolean(draft.periodId);
   if (facility.kind === "room") return draft.nights >= 1;
   return Boolean(draft.packageId && draft.startTime);
 }
@@ -51,9 +63,12 @@ export function toSelection(facility: Pool, draft: Draft): Selection | null {
   const s: Selection = { date: draft.date, adults: draft.adults };
   if (draft.children) s.children = draft.children;
   if (draft.toddlers) s.toddlers = draft.toddlers;
-  if (facility.kind === "public_pool") s.period_id = draft.periodId;
+  if (isWalkIn(facility.kind, draft.way)) {
+    s.period_id = draft.periodId;
+    if (draft.cottages) s.cottages = draft.cottages;
+  }
   if (facility.kind === "room") s.end_date = addDays(draft.date, draft.nights);
-  if (needsStartTime(facility.kind)) {
+  if (usesPackage(facility.kind, draft.way)) {
     s.package_id = draft.packageId;
     s.start_time = draft.startTime;
     if (draft.extraHours) s.extra_hours = draft.extraHours;
@@ -68,6 +83,7 @@ export function fromSelection(s: Partial<Selection>): Draft {
   const nights = s.date && s.end_date ? Math.max(1, Math.round((Date.parse(s.end_date) - Date.parse(s.date)) / 86_400_000)) : 1;
   return {
     date: s.date ?? "",
+    way: s.package_id ? "exclusive" : "walk_in",
     nights,
     periodId: s.period_id ?? "",
     packageId: s.package_id ?? "",
@@ -77,6 +93,7 @@ export function fromSelection(s: Partial<Selection>): Draft {
     children: Number(s.children ?? 0),
     toddlers: Number(s.toddlers ?? 0),
     addonIds: s.addon_ids ?? [],
+    cottages: Number(s.cottages ?? 0),
     promoCode: s.promo_code ?? "",
   };
 }

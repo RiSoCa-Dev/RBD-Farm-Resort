@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card, CardHeader, EmptyState } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth";
 import { resortToday } from "@/lib/dates";
-import { KIND_LABEL, priceLine } from "@/lib/facilities";
+import { KIND_LABEL, isBookable, priceLine } from "@/lib/facilities";
 import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { getStaffCatalog } from "@/server/admin-data";
@@ -55,7 +55,7 @@ export default async function FacilitiesPage() {
                       {!f.is_published ? <Badge tone="amber">Hidden</Badge> : null}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-slate">{price ? `${price.amount} ${price.unit}. Up to ${f.capacity_max} guests.` : `${KIND_LABEL[f.kind]}, information only.`}</p>
+                  <p className="mt-1 text-sm text-slate">{price ? `${price.amount} ${price.unit}. Up to ${f.capacity_max} guests.` : isBookable(f) ? "No price set, so guests can't book it online." : `${KIND_LABEL[f.kind]}, information only.`}</p>
                   {canEdit ? <Button asChild size="sm" className="mt-4"><Link href={`/admin/pools/${f.id}`}>Edit</Link></Button> : null}
                 </div>
               </Card>

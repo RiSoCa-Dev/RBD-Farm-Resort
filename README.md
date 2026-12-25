@@ -12,7 +12,7 @@ Built with Next.js 16 (App Router, TypeScript), React Three Fiber, Supabase (Pos
 | --- | --- |
 | Explore | 3D resort with the six facilities, tap to fly to each one, quality that adapts to the phone, 2D map, and a still picture when 3D isn't available |
 | Booking | 7 steps, guest checkout, live availability, prices worked out by the database, 30% deposit, voucher with QR code, lookup by reference and code |
-| Facilities | Public pool (sessions, shared), private pool (packages, exclusive), room unit (nights), event area (packages). Fishpond and parking are information only |
+| Facilities | Public pool (whole pool, or walk-in sessions with cottages), private pool (exclusive), room unit (nights), event area (packages). Fishpond and parking are information only |
 | Admin | Dashboard, QR check-in, bookings, calendar, facilities and prices, special prices, promos, special dates, payments, expenses, reports, website content, staff roles, settings |
 | App | Installable, offline page, update prompt. Never stores or sends bookings while offline |
 

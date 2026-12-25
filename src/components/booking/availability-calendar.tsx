@@ -25,12 +25,15 @@ const WORDS: Record<DayStatus | "none", string> = { available: "available", limi
  */
 export function AvailabilityCalendar({
   facilityId,
+  exclusive = false,
   value,
   onChange,
   nights,
   lastDay,
 }: {
   facilityId: string;
+  /** For the public pool: days when the whole pool can still be reserved. */
+  exclusive?: boolean;
   value?: string;
   onChange: (date: string) => void;
   /** For the room: also shade the nights after the check-in date. */
@@ -41,14 +44,14 @@ export function AvailabilityCalendar({
   const today = resortToday();
   const [month, setMonth] = useState(startOfMonth(value || today));
   const [attempt, setAttempt] = useState(0);
-  const key = `${facilityId}|${month}|${attempt}`;
+  const key = `${facilityId}|${month}|${exclusive ? "exclusive" : ""}|${attempt}`;
   const [result, setResult] = useState<{ key: string; days: CalendarDay[]; error: boolean } | null>(null);
   const loading = result?.key !== key;
 
   useEffect(() => {
     const controller = new AbortController();
-    const [facility, from] = key.split("|");
-    fetch(`/api/availability?${new URLSearchParams({ facility, from, to: endOfMonth(from) })}`, { signal: controller.signal })
+    const [facility, from, way] = key.split("|");
+    fetch(`/api/availability?${new URLSearchParams({ facility, from, to: endOfMonth(from), ...(way ? { way } : {}) })}`, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error("failed");
         setResult({ key, days: ((await res.json()) as { days: CalendarDay[] }).days, error: false });

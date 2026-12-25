@@ -63,7 +63,9 @@ export function formatClock(value: string): string {
 }
 
 /** 180 -> "3 hours", 90 -> "1.5 hours" */
+/** 1440 minutes is the resort's way to say the whole opening day. */
 export function formatDuration(minutes: number): string {
+  if (minutes === 1440) return "Whole day";
   const h = minutes / 60;
   return `${Number.isInteger(h) ? h : h.toFixed(1)} ${h === 1 ? "hour" : "hours"}`;
 }

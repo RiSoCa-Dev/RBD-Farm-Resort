@@ -22,15 +22,18 @@ export function FacilityForm({ pool: f, amenities, selectedAmenities, depositPer
 
       {f.kind === "public_pool" ? (
         <>
-          <TextField name="basePrice" label="Adult price (₱)" inputMode="decimal" defaultValue={money(f.base_price)} required />
-          <TextField name="childPrice" label="Child price (₱)" inputMode="decimal" defaultValue={money(f.child_price)} hint="Leave blank to charge the adult price." />
-          <TextField name="freeChildAge" label="Free up to age" type="number" min={0} max={17} defaultValue={f.free_child_age} />
-          <TextField name="capacityMax" label="Guests per session" type="number" min={1} defaultValue={f.capacity_max} required hint="A session can have its own limit." />
+          <TextField name="basePrice" label="Walk-in entrance per person (₱)" inputMode="decimal" defaultValue={money(f.base_price)} required hint="Charged to walk-in guests only." />
+          <TextField name="childPrice" label="Child entrance (₱, optional)" inputMode="decimal" defaultValue={money(f.child_price)} hint="Leave blank to charge everyone the same." />
+          <TextField name="freeChildAge" label="Free up to age" type="number" min={0} max={17} defaultValue={f.free_child_age} hint="0 means everyone pays." />
+          <TextField name="cottagePrice" label="Cottage (₱ each)" inputMode="decimal" defaultValue={money(f.cottage_price)} required hint="Optional for walk-in guests." />
+          <TextField name="cottageCount" label="Cottages for rent" type="number" min={0} max={200} defaultValue={f.cottage_count} required hint="0 hides cottages from booking." />
+          <TextField name="capacityMax" label="Walk-in guests per session" type="number" min={1} defaultValue={f.capacity_max} required hint="A session can have its own limit." />
+          <p className="text-sm text-slate sm:col-span-2">The price and guest limit for reserving the whole pool are under Exclusive reservation on this page.</p>
         </>
       ) : null}
       {f.kind === "room" ? (
         <>
-          <TextField name="basePrice" label="Price per night (₱)" inputMode="decimal" defaultValue={money(f.base_price)} required />
+          <TextField name="basePrice" label="Price per night (₱)" inputMode="decimal" defaultValue={money(f.base_price)} required hint="0 turns off online booking and shows Ask for the rate." />
           <TextField name="extraGuestPrice" label="Additional guest, per night (₱)" inputMode="decimal" defaultValue={money(f.extra_guest_price)} required />
           <TextField name="includedGuests" label="Guests included in the price" type="number" min={1} defaultValue={f.included_guests ?? ""} />
           <TextField name="capacityMax" label="Most guests allowed" type="number" min={1} defaultValue={f.capacity_max} required />
@@ -41,6 +44,7 @@ export function FacilityForm({ pool: f, amenities, selectedAmenities, depositPer
       ) : null}
       {timed ? (
         <>
+          <TextField name="capacityMin" label="Good for, from (guests)" type="number" min={1} defaultValue={f.capacity_min} required />
           <TextField name="capacityMax" label="Most guests allowed" type="number" min={1} defaultValue={f.capacity_max} required />
           <TextField name="extraHourPrice" label="Extra hour (₱)" inputMode="decimal" defaultValue={money(f.extra_hour_price)} required />
           <TextField name="maxExtraHours" label="Extra hours allowed" type="number" min={0} max={16} defaultValue={f.max_extra_hours} />

@@ -6,7 +6,8 @@ Seven steps: facility, date, schedule, guests, review, payment, confirmation. No
 
 | Facility | Schedule | Shared or exclusive |
 | --- | --- | --- |
-| Public pool | One session a day part (morning, afternoon, evening) | Shared, up to the session's guest limit |
+| Public pool, walk-in | One session a day part (morning, afternoon, evening), optional cottages | Shared, up to the session's guest limit. Closed while the whole pool is reserved |
+| Public pool, whole pool | The full opening day | One group. Not possible once walk-in guests are booked |
 | Private pool | Package, start time, optional extra hours | One group at a time |
 | Room unit | Check-in date and nights | One stay at a time. Check-out day is free for the next guest |
 | Event area | Package, start time, optional extra hours | One event at a time |

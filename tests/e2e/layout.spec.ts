@@ -48,9 +48,12 @@ for (const part of [0, 1]) {
 }
 
 test("Explore draws the resort in 3D and opens a facility", async ({ page }) => {
+  test.setTimeout(80_000);
   await page.goto("/explore?quality=low");
   await expect(page.locator("canvas")).toBeVisible({ timeout: 25_000 });
-  await page.getByRole("button", { name: /Private Pool/ }).first().click();
+  await expect(page.getByText(/Drag to explore|based on the resort.s site plan/)).toHaveCount(0);
+  // Software rendering draws less than one frame a second, so the moving label needs time to settle.
+  await page.getByRole("button", { name: /Private Pool/ }).first().click({ timeout: 25_000 });
   await expect(page.getByRole("link", { name: /Book/ }).first()).toBeVisible();
 });
 

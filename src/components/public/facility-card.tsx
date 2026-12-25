@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ResortImage } from "@/components/shared/resort-image";
 import { Button } from "@/components/ui/button";
-import { BOOK_LABEL, facilityHref, isBookable, priceLine } from "@/lib/facilities";
+import { ASK_LABEL, BOOK_LABEL, facilityHref, isBookable, isPriced, priceLine } from "@/lib/facilities";
 import type { Pool, PricePackage } from "@/types";
 
 /** One facility: picture first, then the price and what to do next. */
@@ -29,7 +29,7 @@ export function FacilityCard({ facility: f, packages, availability, priority }: 
         <div className="mt-4 flex gap-2">
           {isBookable(f) ? (
             <>
-              <Button asChild variant="primary"><Link href={`/book?facility=${f.slug}`}>{BOOK_LABEL[f.kind]}</Link></Button>
+              <Button asChild variant="primary">{isPriced(f, packages) ? <Link href={`/book?facility=${f.slug}`}>{BOOK_LABEL[f.kind]}</Link> : <Link href="/contact">{ASK_LABEL}</Link>}</Button>
               <Button asChild variant="ghost"><Link href={href}>See details</Link></Button>
             </>
           ) : (

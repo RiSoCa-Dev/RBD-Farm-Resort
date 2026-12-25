@@ -273,12 +273,7 @@ export function ResortExplorer({ mode, facilities, initial, provisional, onSelec
                 );
               })}
             </div>
-            {!selected ? (
-              <p className="rounded-full bg-midnight/60 px-4 py-1.5 text-center text-xs font-medium text-ivory sm:text-sm">
-                {no3d ? "3D isn't available on this device. Tap an area on the map." : showMap ? "Tap an area to discover" : "Drag to explore • Pinch to zoom • Tap an area to discover"}
-              </p>
-            ) : null}
-            {!selected ? <p className="text-[11px] font-medium text-ivory/90 [text-shadow:0_1px_4px_rgb(0_0_0/.8)]">3D illustration based on the resort’s site plan</p> : null}
+            {!selected && no3d ? <p className="rounded-full bg-midnight/60 px-4 py-1.5 text-center text-xs font-medium text-ivory sm:text-sm">3D isn&apos;t available on this device. Tap an area on the map.</p> : null}
           </div>
 
           {!showMap ? (

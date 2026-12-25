@@ -33,7 +33,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         cashHoldHours={s.cashHoldHours}
         lastDay={lastDay}
         provisional={s.provisionalRates}
-        initial={{ facility: firstParam(sp.facility), date: isIsoDate(date) && date >= resortToday() && date <= lastDay ? date : undefined, packageId: firstParam(sp.package) }}
+        initial={{ facility: firstParam(sp.facility), way: firstParam(sp.way) === "exclusive" ? "exclusive" : firstParam(sp.way) === "walk_in" ? "walk_in" : undefined, date: isIsoDate(date) && date >= resortToday() && date <= lastDay ? date : undefined, packageId: firstParam(sp.package) }}
         prefill={{ fullName: guest?.fullName ?? "", email: guest?.email ?? "" }}
       />
     </div>

@@ -26,13 +26,12 @@ test("owner creates, edits and confirms a walk-in private pool booking", async (
   await signIn(page, OWNER);
   await page.goto(`/admin/bookings/new?date=${date}`);
   await page.getByLabel("Facility").selectOption({ label: "Private Pool" });
-  await page.getByText("Private Basic").click();
-  await page.getByRole("button", { name: /1:00 PM to 4:00 PM/ }).click();
-  await expect(page.getByText("₱2,500.00").last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "8:00 AM to 10:00 PM" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("₱4,500.00").last()).toBeVisible();
   await page.getByRole("button", { name: "Create booking" }).click();
   // What was chosen stays on screen when a field is missing.
   await expect(page.getByText("Please check the highlighted fields.")).toBeVisible();
-  await expect(page.getByText("₱2,500.00").last()).toBeVisible();
+  await expect(page.getByText("₱4,500.00").last()).toBeVisible();
   await page.getByLabel("Guest's full name").fill("Walk-in Guest");
   await page.getByLabel("Mobile number").fill("0917 555 0123");
   await page.getByRole("button", { name: "Create booking" }).click();
@@ -41,18 +40,22 @@ test("owner creates, edits and confirms a walk-in private pool booking", async (
 
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: /Change schedule/ }).click();
-  await expect(page.getByRole("button", { name: "1:00 PM to 4:00 PM", exact: true })).toBeEnabled();
-  await page.getByRole("dialog").getByText("Private Extended").click();
-  await page.getByRole("dialog").getByRole("button", { name: /10:00 AM to/ }).click();
-  await page.getByLabel("Reason for change (logged)").fill("Guest asked for more time");
+  // Its own day counts as free. Then the group moves to the whole public pool.
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "8:00 AM to 10:00 PM" })).toBeEnabled();
+  await dialog.getByLabel("Facility").selectOption({ label: "Public Pool" });
+  await dialog.getByLabel("Booking type").selectOption("exclusive");
+  await dialog.getByText("Exclusive whole pool").click();
+  await expect(dialog.getByText("₱9,000.00").last()).toBeVisible();
+  await page.getByLabel("Reason for change (logged)").fill("Group grew to 20 guests");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(main(page).getByText("₱4,500.00").first()).toBeVisible();
+  await expect(main(page).getByText("₱9,000.00").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Record payment" }).click();
-  await page.getByRole("dialog").getByLabel("Amount (₱)").fill("1350");
+  await page.getByRole("dialog").getByLabel("Amount (₱)").fill("2700");
   await page.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
   await expect(main(page).getByText("Confirmed").first()).toBeVisible();
-  await expect(main(page).getByText("₱3,150.00").first()).toBeVisible();
+  await expect(main(page).getByText("₱6,300.00").first()).toBeVisible();
 });
 
 test("staff check a guest in with the voucher code, and see nothing else", async ({ page }, info) => {
@@ -83,14 +86,20 @@ test("a price change reaches the website, and old bookings keep their price", as
   await signIn(page, OWNER);
   await page.goto("/admin/pools");
   await page.getByRole("listitem").filter({ hasText: "Public Pool" }).getByRole("link", { name: "Edit" }).click();
-  await page.getByLabel("Adult price (₱)").fill("175");
+  await page.getByLabel("Walk-in entrance per person (₱)").fill("120");
+  await page.getByLabel("Cottage (₱ each)").fill("650");
   await page.getByRole("button", { name: "Save facility" }).click();
   await expect(page.getByText(/Facility saved/)).toBeVisible();
+  await page.getByRole("button", { name: /Edit Exclusive whole pool/ }).click();
+  await page.getByRole("dialog").getByLabel("Price (₱)").fill("9500");
+  await page.getByRole("dialog").getByRole("button", { name: /Save/ }).click();
+  await expect(main(page).getByText("₱9,500").first()).toBeVisible();
   await page.goto("/facilities/public-pool");
-  await expect(page.getByText("₱175").first()).toBeVisible();
+  for (const price of ["₱120", "₱650 each", "₱9,500"]) await expect(page.getByText(price).first()).toBeVisible();
   const { data } = await db().from("bookings").select("total_amount").eq("id", old.id).single();
-  expect(Number(data!.total_amount)).toBe(300);
-  await db().from("pools").update({ base_price: 150 }).eq("slug", "public-pool");
+  expect(Number(data!.total_amount)).toBe(200);
+  await db().from("pools").update({ base_price: 100, cottage_price: 500 }).eq("slug", "public-pool");
+  await db().from("price_packages").update({ price: 9000 }).eq("name", "Exclusive whole pool");
 });
 
 test("blocking a date closes it for guests", async ({ page }, info) => {

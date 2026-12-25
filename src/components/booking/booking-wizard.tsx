@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Banknote, ChevronUp, Landmark, Loader2, Smartphone, Tag, WifiOff, X } from "lucide-react";
 import { AvailabilityCalendar } from "@/components/booking/availability-calendar";
@@ -12,12 +12,12 @@ import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
 import { useQuote, type QuoteState } from "@/hooks/use-quote";
 import { useOnline } from "@/hooks/use-online";
-import { EMPTY_DRAFT, scheduleComplete, toSelection, type Draft } from "@/lib/draft";
-import { priceLine } from "@/lib/facilities";
+import { EMPTY_DRAFT, isWalkIn, scheduleComplete, toSelection, type Draft, type Way } from "@/lib/draft";
+import { bookingChoices } from "@/lib/facilities";
 import { PAYMENT_METHOD, formatDate, peso } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
-import type { FacilityAddon, FacilityKind, Pool, PricePackage } from "@/types";
+import type { FacilityAddon, Pool, PricePackage } from "@/types";
 
 type Method = "gcash" | "maya" | "bank_transfer" | "cash";
 
@@ -32,7 +32,7 @@ interface Props {
   cashHoldHours: number;
   lastDay: string;
   provisional: boolean;
-  initial: { facility?: string; date?: string; packageId?: string };
+  initial: { facility?: string; way?: Way; date?: string; packageId?: string };
   prefill: { fullName: string; email: string };
 }
 
@@ -57,7 +57,7 @@ const METHOD_INFO: Record<Method, { icon: typeof Smartphone; text: string }> = {
   cash: { icon: Banknote, text: "Pay when you arrive. Our team confirms your request first." },
 };
 
-const scheduleTitle = (kind?: FacilityKind) => (kind === "room" ? "How many nights?" : kind === "public_pool" ? "Choose a session" : TITLES[2]);
+const scheduleTitle = (f: Pool | undefined, way: Way) => (f?.kind === "room" ? "How many nights?" : f && isWalkIn(f.kind, way) ? "Choose a session" : TITLES[2]);
 
 export function BookingWizard(props: Props) {
   // The saved draft lives in the browser only, so render the form after hydration.
@@ -92,18 +92,22 @@ function loadDraft(): { facilityId: string; draft: Draft; contact: Contact } | n
 function Wizard(props: Props) {
   const { facilities, packages, addons, methods } = props;
   const router = useRouter();
+  const choicesOpen = bookingChoices(facilities, packages);
   const online = useOnline();
   const [start] = useState(() => {
     const saved = loadDraft();
     const wanted = facilities.find((f) => f.slug === props.initial.facility || f.id === props.initial.facility);
     const blank: Contact = { fullName: props.prefill.fullName, mobile: "", email: props.prefill.email, eventType: "", setup: "", requests: "" };
-    if (wanted) {
-      const keep = saved?.facilityId === wanted.id ? saved.draft : EMPTY_DRAFT;
+    const ways = choicesOpen.filter((c) => c.facility.id === wanted?.id);
+    const choice = ways.find((c) => c.way === props.initial.way) ?? (ways.length === 1 ? ways[0] : undefined);
+    if (choice && wanted) {
+      const keep = saved?.facilityId === wanted.id && saved.draft.way === choice.way ? { ...EMPTY_DRAFT, ...saved.draft } : freshDraft(choice, packages);
       const draft = { ...keep, date: props.initial.date ?? keep.date, packageId: props.initial.packageId ?? keep.packageId };
       return { facilityId: wanted.id, draft, contact: saved?.contact ?? blank, step: props.initial.date ? 2 : 1 };
     }
-    if (saved && facilities.some((f) => f.id === saved.facilityId)) return { facilityId: saved.facilityId, draft: { ...EMPTY_DRAFT, ...saved.draft }, contact: { ...blank, ...saved.contact }, step: 0 };
-    return { facilityId: "", draft: EMPTY_DRAFT, contact: blank, step: 0 };
+    if (!wanted && saved && facilities.some((f) => f.id === saved.facilityId)) return { facilityId: saved.facilityId, draft: { ...EMPTY_DRAFT, ...saved.draft }, contact: { ...blank, ...saved.contact }, step: 0 };
+    // The public pool can be booked two ways, so the guest chooses first.
+    return { facilityId: "", draft: { ...EMPTY_DRAFT, date: props.initial.date ?? "" }, contact: blank, step: 0 };
   });
   const [facilityId, setFacilityId] = useState(start.facilityId);
   const [choices, setDraft] = useState<Draft>(start.draft);
@@ -122,6 +126,7 @@ function Wizard(props: Props) {
 
   const facility = facilities.find((f) => f.id === facilityId);
   const own = packages.filter((p) => p.pool_id === facilityId);
+  const chosen = choicesOpen.find((c) => c.facility.id === facilityId && (c.facility.kind !== "public_pool" || c.way === choices.way));
   // With a single package there is nothing to choose, so it is already picked.
   const draft = !choices.packageId && own.length === 1 ? { ...choices, packageId: own[0].id } : choices;
   const selection = facility ? toSelection(facility, draft) : null;
@@ -142,7 +147,7 @@ function Wizard(props: Props) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [step]);
 
-  const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+  const patch = useCallback((p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p })), []);
   const go = (to: number) => {
     moved.current = true;
     setDirection(to > step ? 1 : -1);
@@ -224,7 +229,7 @@ function Wizard(props: Props) {
   }
 
   const canContinue =
-    step === 0 ? Boolean(facility) : step === 1 ? Boolean(draft.date) : step === 2 ? Boolean(facility && scheduleComplete(facility, draft)) && !quoteError : step === 4 ? Boolean(quote?.available) && !quoteError && !quoting : true;
+    step === 0 ? Boolean(chosen) : step === 1 ? Boolean(draft.date) : step === 2 ? Boolean(facility && scheduleComplete(facility, draft)) && !quoteError : step === 3 ? !quoteError || Boolean(draft.promoCode) : step === 4 ? Boolean(quote?.available) && !quoteError && !quoting : true;
 
   function next() {
     haptic();
@@ -256,7 +261,7 @@ function Wizard(props: Props) {
         </nav>
 
         <h2 ref={heading} tabIndex={-1} className="text-3xl text-forest outline-none sm:text-4xl">
-          {step === 2 ? scheduleTitle(facility?.kind) : TITLES[step]}
+          {step === 2 ? scheduleTitle(facility, draft.way) : TITLES[step]}
         </h2>
         {!online ? (
           <p role="status" className="mt-4 flex items-center gap-2 rounded-xl bg-warning-50 px-4 py-3 text-sm font-medium text-warning">
@@ -276,35 +281,33 @@ function Wizard(props: Props) {
           >
             {step === 0 ? (
               <div className="grid gap-4 sm:grid-cols-2">
-                {facilities.length === 0 ? <p className="text-slate">Online booking isn&apos;t open yet. Please contact us.</p> : null}
-                {facilities.map((f) => {
-                  const price = priceLine(f, packages);
+                {choicesOpen.length === 0 ? <p className="text-slate">Online booking isn&apos;t open yet. Please contact us.</p> : null}
+                {choicesOpen.map((c) => {
+                  const picked = chosen?.key === c.key;
                   return (
                     <button
-                      key={f.id}
+                      key={c.key}
                       type="button"
-                      aria-pressed={facilityId === f.id}
+                      aria-pressed={picked}
                       onClick={() => {
                         haptic();
-                        if (f.id !== facilityId) {
-                          setFacilityId(f.id);
-                          setDraft({ ...EMPTY_DRAFT, date: "", adults: f.kind === "event_area" ? 30 : 2 });
+                        if (!picked) {
+                          setFacilityId(c.facility.id);
+                          setDraft({ ...freshDraft(c, packages), date: facilityId ? "" : choices.date });
                         }
                         go(1);
                       }}
-                      className={cn("group flex overflow-hidden rounded-[var(--radius-card)] border-2 bg-white text-left shadow-soft transition-shadow hover:shadow-lift sm:flex-col", facilityId === f.id ? "border-forest" : "border-transparent")}
+                      className={cn("group flex overflow-hidden rounded-[var(--radius-card)] border-2 bg-white text-left shadow-soft transition-shadow hover:shadow-lift sm:flex-col", picked ? "border-forest" : "border-transparent")}
                     >
                       <span className="relative w-32 shrink-0 sm:aspect-[16/10] sm:w-full">
-                        <ResortImage src={f.main_image_url} alt="" fill sizes="(min-width: 640px) 33vw, 130px" className="object-cover" />
+                        <ResortImage src={c.facility.main_image_url} alt="" fill sizes="(min-width: 640px) 33vw, 130px" className="object-cover" />
                       </span>
                       <span className="flex-1 p-4">
-                        <span className="block font-display text-xl text-forest">{f.name}</span>
-                        <span className="mt-1 block text-sm text-slate">{f.short_description}</span>
-                        {price ? (
-                          <span className="mt-2 block text-sm text-slate">
-                            <span className="font-semibold text-palm">{price.amount}</span> {price.unit}
-                          </span>
-                        ) : null}
+                        <span className="block font-display text-xl text-forest">{c.title}</span>
+                        <span className="mt-1 block text-sm text-slate">{c.text}</span>
+                        <span className="mt-2 block text-sm text-slate">
+                          <span className="font-semibold text-palm">{c.price.amount}</span> {c.price.unit}
+                        </span>
                       </span>
                     </button>
                   );
@@ -315,6 +318,7 @@ function Wizard(props: Props) {
             {step === 1 && facility ? (
               <AvailabilityCalendar
                 facilityId={facility.id}
+                exclusive={facility.kind === "public_pool" && draft.way === "exclusive"}
                 value={draft.date || undefined}
                 nights={facility.kind === "room" ? draft.nights : undefined}
                 lastDay={props.lastDay}
@@ -372,7 +376,7 @@ function Wizard(props: Props) {
               <div className="space-y-6">
                 <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-soft">
                   <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                    <Detail label="Facility" value={facility.name} onEdit={() => go(0)} />
+                    <Detail label="Facility" value={chosen?.title ?? facility.name} onEdit={() => go(0)} />
                     <Detail label="Date" value={formatDate(draft.date, "long")} onEdit={() => go(1)} />
                     <Detail label={facility.kind === "room" ? "Stay" : "Schedule"} value={quote?.label ?? "Checking"} onEdit={() => go(2)} />
                     <Detail label="Guests" value={partyText(draft, facility)} onEdit={() => go(3)} />
@@ -456,7 +460,7 @@ function Wizard(props: Props) {
                 <ArrowLeft /> <span className="max-sm:sr-only">Back</span>
               </Button>
             ) : null}
-            {step > 0 || facility ? (
+            {step > 0 || chosen ? (
               <Button type="button" variant={step === 5 ? "book" : "primary"} size="lg" className="flex-1 lg:ml-auto lg:flex-none" onClick={next} disabled={!canContinue || submitting || (step === 5 && !online)}>
                 {submitting ? <Loader2 className="animate-spin" /> : null}
                 {step === 5 ? (submitting ? "Reserving your slot" : method === "cash" ? "Send booking request" : "Reserve and pay deposit") : "Continue"}
@@ -464,7 +468,7 @@ function Wizard(props: Props) {
               </Button>
             ) : null}
           </div>
-          {step === 2 && quoteError ? <p role="alert" className="mt-2 text-sm font-medium text-danger">{quoteError}</p> : null}
+          {(step === 2 || step === 3) && quoteError && !draft.promoCode ? <p role="alert" className="mt-2 text-sm font-medium text-danger">{quoteError}</p> : null}
         </div>
       </div>
 
@@ -476,7 +480,7 @@ function Wizard(props: Props) {
             </div>
           ) : null}
           <div className="p-5">
-            <p className="font-display text-2xl text-forest">{facility?.name ?? "Your booking"}</p>
+            <p className="font-display text-2xl text-forest">{chosen?.title ?? "Your booking"}</p>
             <p className="mt-1 text-sm text-slate">
               {draft.date ? formatDate(draft.date, "long") : "Choose a facility and date to see your total."}
               {quote && step >= 2 ? <span className="block">{quote.label}</span> : null}
@@ -493,9 +497,16 @@ function Wizard(props: Props) {
   );
 }
 
+/** Starting choices for a facility, with a sensible group size. */
+function freshDraft(c: { facility: Pool; way: Way }, packages: PricePackage[]): Draft {
+  const pack = packages.find((p) => p.pool_id === c.facility.id);
+  const group = c.way === "exclusive" ? (pack?.min_guests ?? c.facility.capacity_min) : 1;
+  return { ...EMPTY_DRAFT, way: c.way, adults: c.facility.kind === "event_area" ? 30 : Math.max(2, group) };
+}
+
 function partyText(d: Draft, f: Pool) {
   if (f.kind === "event_area") return `${d.adults} expected`;
-  return [`${d.adults} ${d.adults === 1 ? "adult" : "adults"}`, d.children ? `${d.children} ${d.children === 1 ? "child" : "children"}` : "", d.toddlers ? `${d.toddlers} aged ${f.free_child_age} and below` : ""].filter(Boolean).join(", ");
+  return [`${d.adults} ${d.adults === 1 ? "adult" : "adults"}`, d.children ? `${d.children} ${d.children === 1 ? "child" : "children"}` : "", d.toddlers ? `${d.toddlers} aged ${f.free_child_age} and below` : "", d.cottages && isWalkIn(f.kind, d.way) ? `${d.cottages} ${d.cottages === 1 ? "cottage" : "cottages"}` : ""].filter(Boolean).join(", ");
 }
 
 function Detail({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {

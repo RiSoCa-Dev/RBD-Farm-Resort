@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { requirePermission } from "@/lib/auth";
 import { ACTIVE, NAME, ORDER, ruleFields } from "@/lib/catalog-fields";
-import { facilityHref, isBookable } from "@/lib/facilities";
+import { facilityHref, guestRange, isBookable } from "@/lib/facilities";
 import { formatDate, formatDuration, formatTime, peso } from "@/lib/format";
 import { RULE_TARGET, ruleValue, when, type PricingRule } from "@/lib/pricing";
 import { getPublicSettings } from "@/lib/settings";
@@ -89,22 +89,22 @@ export default async function EditFacilityPage({ params }: { params: Promise<{ i
         </div>
         {isBookable(f) ? (
           <div className="grid min-w-0 grid-cols-1 content-start gap-6">
-            {timed ? (
+            {timed || f.kind === "public_pool" ? (
               <CatalogEditor
-                title="Packages"
-                description="Length and price of each booking."
+                title={f.kind === "event_area" ? "Packages" : "Exclusive reservation"}
+                description={f.kind === "public_pool" ? "Price for the whole pool. Entrance and cottage fees are never added." : "Length and price of each booking."}
                 empty="Add a package so guests can book."
                 table="price_packages"
                 noun="a package"
                 fixed={fixed}
-                fields={[NAME, { name: "price", label: "Price (₱)", type: "money" }, { name: "hours", label: "Hours", type: "number", initial: "3" }, ORDER, { name: "description", label: "Description", type: "textarea" }, ACTIVE]}
-                rows={packages.map((p) => ({ id: p.id, title: p.name, detail: `${formatDuration(p.duration_minutes)}. ${p.description}`, value: peso(p.price, { whole: true }), active: p.is_active, values: { ...p, hours: p.duration_minutes / 60 } }))}
+                fields={[NAME, { name: "price", label: "Price (₱)", type: "money" }, { name: "hours", label: "Hours", type: "number", initial: "24", hint: "24 means the whole opening day." }, { name: "min_guests", label: "Good for, from (guests)", type: "number", hint: "Optional." }, { name: "max_guests", label: "Most guests", type: "number", hint: `Blank uses ${f.capacity_max}.` }, ORDER, { name: "description", label: "Description", type: "textarea" }, ACTIVE]}
+                rows={packages.map((p) => ({ id: p.id, title: p.name, detail: `${formatDuration(p.duration_minutes)}, ${guestRange(f, p).replace("Up to", "up to")}. ${p.description}`, value: peso(p.price, { whole: true }), active: p.is_active, values: { ...p, hours: p.duration_minutes / 60 } }))}
               />
             ) : null}
             {f.kind === "public_pool" ? (
               <CatalogEditor
-                title="Sessions"
-                description="Guests book one of these."
+                title="Walk-in sessions"
+                description="Walk-in guests pay the entrance for one of these. Closed when the whole pool is reserved."
                 empty="Add a session so guests can book."
                 table="booking_periods"
                 noun="a session"

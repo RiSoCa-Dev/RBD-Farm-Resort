@@ -13,6 +13,9 @@ const facility = (kind: string) => ({ id, kind }) as Pool;
 test("a draft becomes a selection only when it is complete", () => {
   assert.equal(toSelection(facility("public_pool"), { ...EMPTY_DRAFT, date: "2027-01-31" }), null);
   assert.deepEqual(toSelection(facility("public_pool"), { ...EMPTY_DRAFT, date: "2027-01-31", periodId: id }), { date: "2027-01-31", adults: 2, period_id: id });
+  // Cottages belong to walk-in visits; a whole-pool reservation never carries them.
+  assert.equal(toSelection(facility("public_pool"), { ...EMPTY_DRAFT, date: "2027-01-31", periodId: id, cottages: 2 })?.cottages, 2);
+  assert.deepEqual(toSelection(facility("public_pool"), { ...EMPTY_DRAFT, way: "exclusive", date: "2027-01-31", periodId: id, cottages: 2, packageId: id, startTime: "08:00" }), { date: "2027-01-31", adults: 2, package_id: id, start_time: "08:00" });
   assert.equal(toSelection(facility("private_pool"), { ...EMPTY_DRAFT, date: "2027-01-31", packageId: id }), null);
   assert.deepEqual(toSelection(facility("room"), { ...EMPTY_DRAFT, date: "2027-01-31", nights: 2 }), { date: "2027-01-31", adults: 2, end_date: "2027-02-02" });
 });

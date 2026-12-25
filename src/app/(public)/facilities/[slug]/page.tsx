@@ -7,7 +7,7 @@ import { RatesNote } from "@/components/public/rates-note";
 import { ResortImage } from "@/components/shared/resort-image";
 import { Button } from "@/components/ui/button";
 import { addDays, resortToday } from "@/lib/dates";
-import { BOOK_LABEL, isBookable, priceLine, rateRows } from "@/lib/facilities";
+import { ASK_LABEL, BOOK_LABEL, bookingChoices, isBookable, isPriced, priceLine, rateRows } from "@/lib/facilities";
 import { formatTime } from "@/lib/format";
 import { getPublicSettings } from "@/lib/settings";
 import { getAmenities, getCatalog, getPoolBySlug } from "@/server/public-data";
@@ -33,6 +33,8 @@ export default async function FacilityPage({ params }: Params) {
   const { pool: f, images, amenityIds } = data;
   const [s, { packages, addons, sessions }, amenities] = await Promise.all([getPublicSettings(), getCatalog(), getAmenities()]);
   const price = priceLine(f, packages);
+  const priced = isPriced(f, packages);
+  const ways = bookingChoices([f], packages);
   const extras = addons.filter((a) => a.pool_id === f.id);
   const times = sessions.filter((x) => x.pool_id === f.id);
   const included = amenities.filter((a) => amenityIds.includes(a.id));
@@ -61,6 +63,12 @@ export default async function FacilityPage({ params }: Params) {
             <Button asChild variant="outline" className="mt-8"><Link href={`/explore?facility=${f.slug}`}><Box /> See it in 3D</Link></Button>
           </section>
 
+          {!priced ? (
+          <section>
+            <h2 className="text-3xl text-forest">Rates</h2>
+            <p className="mt-4 text-ink">Please contact us for the rate and to reserve. Up to {f.capacity_max} guests.</p>
+          </section>
+          ) : (
           <section>
             <h2 className="text-3xl text-forest">Rates</h2>
             <dl className="mt-4 divide-y divide-line border-y border-line">
@@ -77,13 +85,14 @@ export default async function FacilityPage({ params }: Params) {
                 </div>
               ))}
             </dl>
-            <p className="mt-3 text-sm text-slate">Up to {f.capacity_max} guests{f.kind === "public_pool" ? " per session" : ""}. A {f.deposit_percent ?? s.depositPercent}% deposit secures your booking.</p>
+            <p className="mt-3 text-sm text-slate">{f.kind === "public_pool" ? "Entrance and cottages are for walk-in guests, on days the whole pool isn't reserved. " : f.kind === "private_pool" ? "" : `Up to ${f.capacity_max} guests. `}A {f.deposit_percent ?? s.depositPercent}% deposit secures your booking.</p>
             <RatesNote show={s.provisionalRates} className="mt-1 text-sm text-slate" />
           </section>
+          )}
 
           {times.length ? (
             <section>
-              <h2 className="text-3xl text-forest">Sessions</h2>
+              <h2 className="text-3xl text-forest">Walk-in sessions</h2>
               <ul className="mt-4 grid gap-3 sm:grid-cols-3">
                 {times.map((t) => (
                   <li key={t.id} className="rounded-2xl bg-ivory p-5">
@@ -115,10 +124,20 @@ export default async function FacilityPage({ params }: Params) {
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-[2rem] border border-line bg-white p-5 shadow-lift sm:p-7">
-            {price ? <p className="text-slate"><span className="font-display text-3xl text-forest">{price.amount}</span> {price.unit}</p> : null}
-            <h2 className="mt-1 font-sans text-base font-semibold text-forest">Pick a date to start</h2>
-            <div className="mt-4"><FacilityCalendar facilityId={f.id} slug={f.slug} lastDay={addDays(resortToday(), s.maxAdvanceDays)} /></div>
-            <Button asChild variant="book" size="lg" className="mt-5 w-full"><Link href={`/book?facility=${f.slug}`}>{BOOK_LABEL[f.kind]}</Link></Button>
+            {ways.length > 1 ? ways.map((w) => <p key={w.key} className="text-slate"><span className="font-display text-2xl text-forest">{w.price.amount}</span> {w.price.unit}</p>) : price ? <p className="text-slate"><span className="font-display text-3xl text-forest">{price.amount}</span> {price.unit}</p> : null}
+            {priced ? (
+              <>
+                <h2 className="mt-1 font-sans text-base font-semibold text-forest">Pick a date to start</h2>
+                <div className="mt-4"><FacilityCalendar facilityId={f.id} slug={f.slug} ways={ways.length > 1 ? ways.map((w) => w.way) : undefined} lastDay={addDays(resortToday(), s.maxAdvanceDays)} /></div>
+                <Button asChild variant="book" size="lg" className="mt-5 w-full"><Link href={`/book?facility=${f.slug}`}>{BOOK_LABEL[f.kind]}</Link></Button>
+              </>
+            ) : (
+              <>
+                <h2 className="font-sans text-base font-semibold text-forest">Planning a stay or an event?</h2>
+                <p className="mt-1 text-slate">Send us your date and group size and we will reply with the rate.</p>
+                <Button asChild variant="book" size="lg" className="mt-5 w-full"><Link href="/contact">{ASK_LABEL}</Link></Button>
+              </>
+            )}
           </div>
         </aside>
       </div>

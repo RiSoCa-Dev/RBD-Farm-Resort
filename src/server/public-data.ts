@@ -5,8 +5,8 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { resortToday } from "@/lib/dates";
 import type { Amenity, Announcement, BookingPeriod, FacilityAddon, Faq, GalleryAlbum, GalleryImage, Pool, PoolImage, PricePackage, Promotion, Testimonial } from "@/types";
 
-export const POOL_COLUMNS =
-  "id, slug, name, kind, short_description, description, capacity_min, capacity_max, depth_label, base_price, main_image_url, is_active, is_published, is_archived, sort_order, deposit_percent, child_price, free_child_age, included_guests, extra_guest_price, extra_hour_price, max_extra_hours, slot_interval_minutes, check_in_time, check_out_time, max_nights, highlights";
+/** Every column, so the site keeps working while a database update that adds one is still to be run. */
+export const POOL_COLUMNS = "*";
 
 /** Published, active pools (RLS returns only these to the public). */
 export const getPublishedPools = cache(async (): Promise<Pool[]> => {
@@ -78,6 +78,8 @@ export function normalizePool(row: Pool): Pool {
     deposit_percent: num(row.deposit_percent),
     extra_guest_price: Number(row.extra_guest_price),
     extra_hour_price: Number(row.extra_hour_price),
+    cottage_price: Number(row.cottage_price ?? 0),
+    cottage_count: Number(row.cottage_count ?? 0),
   };
 }
 
@@ -94,7 +96,7 @@ export const getCatalog = cache(async (): Promise<BookingCatalog> => {
   const supabase = await createClient();
   const [facilities, packages, addons, sessions] = await Promise.all([
     getPublishedPools(),
-    supabase.from("price_packages").select("id, pool_id, name, description, duration_minutes, price, is_active, sort_order").eq("is_active", true).order("sort_order"),
+    supabase.from("price_packages").select("*").eq("is_active", true).order("sort_order"),
     supabase.from("facility_addons").select("id, pool_id, name, description, price, is_active, sort_order").eq("is_active", true).order("sort_order"),
     supabase
       .from("booking_periods")

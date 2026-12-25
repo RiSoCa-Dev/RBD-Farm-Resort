@@ -77,6 +77,9 @@ export interface Pool {
   check_out_time: string;
   max_nights: number;
   highlights: string[];
+  /** Cottages are rented by walk-in guests of the public pool only. */
+  cottage_price: number;
+  cottage_count: number;
 }
 
 export interface PricePackage {
@@ -84,8 +87,11 @@ export interface PricePackage {
   pool_id: string;
   name: string;
   description: string;
+  /** 1440 means the whole opening day. */
   duration_minutes: number;
   price: number;
+  min_guests: number | null;
+  max_guests: number | null;
   is_active: boolean;
   sort_order: number;
 }
@@ -242,6 +248,7 @@ export interface Selection {
   children?: number;
   toddlers?: number;
   addon_ids?: string[];
+  cottages?: number;
   promo_code?: string;
 }
 

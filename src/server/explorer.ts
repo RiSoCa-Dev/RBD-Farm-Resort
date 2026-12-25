@@ -1,7 +1,7 @@
 import "server-only";
 import type { ExplorerFacility } from "@/components/resort3d/resort-explorer";
 import { resortToday, addDays } from "@/lib/dates";
-import { BOOK_LABEL, facilityHref, isBookable, priceLine } from "@/lib/facilities";
+import { ASK_LABEL, BOOK_LABEL, facilityHref, isBookable, isPriced, priceLine } from "@/lib/facilities";
 import { formatDate } from "@/lib/format";
 import { FACILITIES } from "@/lib/resort-layout";
 import { nextOpenings, type NextOpening } from "@/server/availability";
@@ -26,9 +26,9 @@ export async function explorerData(): Promise<ExplorerFacility[]> {
     price: priceLine(f, packages),
     image: f.main_image_url,
     href: facilityHref(f),
-    bookHref: isBookable(f) ? `/book?facility=${f.slug}` : null,
-    bookLabel: BOOK_LABEL[f.kind],
-    availability: openingLabel(openings[f.id]),
+    bookHref: !isBookable(f) ? null : isPriced(f, packages) ? `/book?facility=${f.slug}` : "/contact",
+    bookLabel: isPriced(f, packages) ? BOOK_LABEL[f.kind] : ASK_LABEL,
+    availability: isPriced(f, packages) ? openingLabel(openings[f.id]) : null,
   }));
   // An area switched off by the owner still exists on the grounds, so it stays on the map without booking.
   for (const l of FACILITIES)

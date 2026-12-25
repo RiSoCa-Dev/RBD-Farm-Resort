@@ -3,7 +3,7 @@
 ## Book
 
 1. Tap **Book**, or explore the resort in 3D and tap a facility.
-2. Choose the date, then the session, package and start time, or number of nights.
+2. Choose the date, then the walk-in session, the reservation time, or the number of nights. The public pool can be booked whole, or as a walk-in with optional cottages.
 3. Add your group, extras, name and mobile number. Email is optional, but you need it for updates.
 4. Check the price, choose how to pay and send your booking.
 5. **Save your voucher and verification code.** You need the reference and the code to open your booking again.

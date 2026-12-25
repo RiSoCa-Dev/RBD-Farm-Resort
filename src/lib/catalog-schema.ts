@@ -29,7 +29,8 @@ export const CATALOG = {
   price_packages: {
     permission: "pools.manage",
     schema: z
-      .object({ pool_id: uuid, name: text(80, 2), description: text(400), hours: z.coerce.number("Enter the hours.").min(0.5, "At least half an hour.").max(24), price: peso, ...base })
+      .object({ pool_id: uuid, name: text(80, 2), description: text(400), hours: z.coerce.number("Enter the hours.").min(0.5, "At least half an hour.").max(24), price: peso, min_guests: optional(int(1, 500)), max_guests: optional(int(1, 500)), ...base })
+      .refine((v) => !v.min_guests || !v.max_guests || v.max_guests >= v.min_guests, { message: "This must be at least the smaller number.", path: ["max_guests"] })
       .transform(({ hours, ...r }) => ({ ...r, duration_minutes: Math.round(hours * 60) })),
   },
   facility_addons: { permission: "pools.manage", schema: z.object({ pool_id: uuid, name: text(80, 2), description: text(300), price: peso, ...base }) },

@@ -20,7 +20,7 @@ export async function getStaffCatalog(): Promise<BookingCatalog> {
   const supabase = await createClient();
   const [pools, packages, addons, sessions] = await Promise.all([
     getAllPools(),
-    supabase.from("price_packages").select("id, pool_id, name, description, duration_minutes, price, is_active, sort_order").order("sort_order"),
+    supabase.from("price_packages").select("*").order("sort_order"),
     supabase.from("facility_addons").select("id, pool_id, name, description, price, is_active, sort_order").order("sort_order"),
     supabase.from("booking_periods").select("id, pool_id, name, kind, start_time, end_time, capacity, is_active, sort_order").not("pool_id", "is", null).order("sort_order"),
   ]);

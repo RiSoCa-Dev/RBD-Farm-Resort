@@ -101,7 +101,7 @@ export default async function HomePage() {
         <Reveal className="mx-auto h-[410px] overflow-hidden rounded-[2rem] shadow-lift sm:h-[640px]">
           <MapPreview />
         </Reveal>
-        <p className="mt-4 text-sm text-slate">Concept layout for guidance. The real grounds may differ.</p>
+        <p className="mt-4 text-sm text-slate">Drawn from the resort’s site plan. Not to exact scale.</p>
       </Section>
 
       {publicPool || privatePool ? (
@@ -111,7 +111,7 @@ export default async function HomePage() {
               pool ? (
                 <div key={pool.id} className="flex flex-col">
                   <div className="relative aspect-[5/4] lg:aspect-[4/3]">
-                    <ResortImage src={pool.main_image_url} alt={`Concept view of the ${pool.name.toLowerCase()}`} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+                    <ResortImage src={pool.main_image_url} alt={`Illustration of the ${pool.name.toLowerCase()}`} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
                   </div>
                   <Reveal className="flex-1 px-4 py-12 sm:px-10 lg:px-14 lg:py-16">
                     <h2 className="text-4xl sm:text-5xl">{pool.kind === "public_pool" ? "Swim with the sun" : "A pool to yourselves"}</h2>
@@ -157,7 +157,7 @@ export default async function HomePage() {
         f ? (
           <section key={f.id} className="container-page grid items-center gap-8 py-14 sm:py-20 lg:grid-cols-12 lg:gap-14">
             <Reveal className={`relative aspect-[4/3] overflow-hidden rounded-[2rem] lg:col-span-7 ${i ? "lg:order-2" : ""}`}>
-              <ResortImage src={f.main_image_url} alt={`Concept view of the ${f.name.toLowerCase()}`} fill sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
+              <ResortImage src={f.main_image_url} alt={`Illustration of the ${f.name.toLowerCase()}`} fill sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
             </Reveal>
             <Reveal delay={0.08} className="lg:col-span-5">
               <h2 className="text-4xl leading-[1.12] text-forest sm:text-5xl">{f.kind === "room" ? "One room. Quiet nights." : "Celebrate under one roof."}</h2>

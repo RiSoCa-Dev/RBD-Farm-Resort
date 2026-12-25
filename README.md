@@ -4,7 +4,7 @@ Interactive 3D resort explorer, booking app and admin for **RBD Farm and Resort*
 
 Built with Next.js 16 (App Router, TypeScript), React Three Fiber, Supabase (PostgreSQL, Auth, Storage, Row Level Security) and Tailwind CSS v4. It installs on phones as an app.
 
-> **Before launch:** every price, guest limit, schedule and policy is a provisional demo value. Contact details, address and payment accounts start blank. The 3D layout and pictures are concepts, not photos. Work through **Admin > Settings > Launch checklist**.
+> **Before launch:** every price, guest limit, schedule and policy is a provisional demo value. Contact details, address and payment accounts start blank. The 3D layout follows the resort's site plan picture, but it and the pictures are illustrations, not photos. Work through **Admin > Settings > Launch checklist**.
 
 ## What's inside
 

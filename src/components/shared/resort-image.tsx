@@ -1,4 +1,5 @@
 import Image, { type ImageProps } from "next/image";
+import { picture } from "@/lib/resort-layout";
 
 /**
  * next/image wrapper: optimizes Supabase Storage images, and serves local
@@ -7,5 +8,5 @@ import Image, { type ImageProps } from "next/image";
 export function ResortImage({ src, alt, ...props }: Omit<ImageProps, "src"> & { src: string | null | undefined }) {
   const url = src || "/images/facilities/resort.webp";
   const unoptimized = url.endsWith(".svg") || /^https?:\/\/(localhost|127\.0\.0\.1)/.test(url);
-  return <Image src={url} alt={alt} unoptimized={unoptimized} {...props} />;
+  return <Image src={picture(url)} alt={alt} unoptimized={unoptimized} {...props} />;
 }

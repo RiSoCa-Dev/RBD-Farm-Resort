@@ -65,7 +65,7 @@ test("without WebGL the resort is still explorable and bookable", async ({ page 
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/explore");
   await expect(page.locator("canvas")).toHaveCount(0);
-  await page.getByRole("button", { name: /Event Area/ }).first().click();
+  await page.getByRole("button", { name: /Event Hall/ }).first().click();
   await expect(page.getByRole("link", { name: /Book/ }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });

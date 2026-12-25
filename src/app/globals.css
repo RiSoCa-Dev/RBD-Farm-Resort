@@ -117,6 +117,14 @@
   }
   .resort-tag:hover, .resort-tag[data-active] { background: var(--color-champagne); color: var(--color-midnight); }
   .resort-tag[data-dim] { opacity: 0.55; }
+  .resort-landmark {
+    @apply pointer-events-none absolute left-0 top-0 whitespace-nowrap text-xs font-semibold;
+    color: var(--color-ivory);
+    text-shadow: 0 0 3px rgb(0 0 0 / 0.9), 0 1px 6px rgb(0 0 0 / 0.75);
+    transition: opacity 0.25s;
+    will-change: transform;
+  }
+  .resort-landmark[data-dim] { opacity: 0.75; }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .skeleton {

@@ -4,7 +4,7 @@
  * - Only build files and pictures are cached. Bookings, prices, sign-in and
  *   admin responses are never stored, and bookings are never queued offline.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `rbd-shell-${VERSION}`;
 const FILES = `rbd-files-${VERSION}`;
 const MAX_FILES = 160;

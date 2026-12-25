@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   // correct default and keeps data fresh without manual cache tagging.
   cacheComponents: false,
   poweredByHeader: false,
-  images: { remotePatterns },
+  images: { remotePatterns, localPatterns: [{ pathname: "/images/**" }, { pathname: "/_next/static/media/**" }] },
   experimental: {
     serverActions: { bodySizeLimit: "6mb" },
   },

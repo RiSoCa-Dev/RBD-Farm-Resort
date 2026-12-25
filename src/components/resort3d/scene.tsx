@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { CameraControls, CameraControlsImpl, PerformanceMonitor } from "@react-three/drei";
-import { FACILITIES, GATE, OVERVIEW, POND, PRIVATE_POOL, PUBLIC_POOL, viewPosition, type FacilitySlug } from "@/lib/resort-layout";
-import { CONTACTS, buildResort, flatShape, hillsGeometry, palmGeometry, planting, pondOutline, poolOutline, terrainGeometry, treeGeometry, type Plant } from "./model";
+import { FACILITIES, FISH_POND, GATE, LANDMARKS, OVERVIEW, POOLS, viewPosition, type FacilitySlug } from "@/lib/resort-layout";
+import { CONTACTS, buildResort, flatShape, hillsGeometry, palmGeometry, planting, poolOutline, terrainGeometry, treeGeometry, type Plant } from "./model";
 import { SUN, createMaterials, highlightMaterial, skyMaterial, uTime, waterMaterial } from "./materials";
 import { createTextures } from "./textures";
 import type { QualityTier } from "./quality";
@@ -27,7 +27,7 @@ export interface StageProps {
   /** Share of the canvas covered by an open panel, so the facility is framed in the free part. */
   inset: { bottom: number; right: number };
   /** Elements to keep pinned above each facility. They live outside the canvas as real buttons. */
-  tags?: React.RefObject<Partial<Record<FacilitySlug, HTMLElement | null>>>;
+  tags?: React.RefObject<Partial<Record<string, HTMLElement | null>>>;
 }
 
 /** Everything heavy is created once and disposed with the scene. */
@@ -47,11 +47,10 @@ function useResort(tier: QualityTier) {
       plants: planting(detail),
       terrain: terrainGeometry(detail),
       hills: hillsGeometry(),
-      water: {
-        publicPool: { geometry: flatShape(poolOutline(PUBLIC_POOL, 0.03), 0.06), material: waterMaterial("pool", PUBLIC_POOL, rich) },
-        privatePool: { geometry: flatShape(poolOutline(PRIVATE_POOL, 0.03), 0.06), material: waterMaterial("pool", PRIVATE_POOL, rich) },
-        pond: { geometry: flatShape(pondOutline(0.1), 0.02), material: waterMaterial("pond", undefined, rich) },
-      },
+      water: [...POOLS, FISH_POND].map((p) => ({
+        geometry: flatShape(poolOutline(p, 0.03), 0.06),
+        material: waterMaterial(p === FISH_POND ? "pond" : "pool", p, rich),
+      })),
     };
   }, [tier]);
   useEffect(
@@ -59,7 +58,7 @@ function useResort(tier: QualityTier) {
       Object.values(resort.textures).forEach((t) => t.dispose());
       Object.values(resort.materials.surfaces).forEach((m) => m.dispose());
       resort.parts.forEach((p) => p.geometry.dispose());
-      [resort.terrain, resort.hills, ...Object.values(resort.water).map((w) => w.geometry)].forEach((g) => g.dispose());
+      [resort.terrain, resort.hills, ...resort.water.map((w) => w.geometry)].forEach((g) => g.dispose());
       [...resort.palms, ...resort.trees].forEach((t) => (t.trunk.dispose(), t.crown.dispose()));
     },
     [resort],
@@ -78,7 +77,7 @@ function Plants({ plants, geometry, crown, trunk, shadows }: { plants: Plant[]; 
     const o = new THREE.Object3D();
     const c = new THREE.Color();
     plants.forEach((p, i) => {
-      o.position.set(p.x, p.z < -26 || Math.abs(p.x) > 34 ? 0.4 : -0.03, p.z);
+      o.position.set(p.x, -0.03, p.z);
       o.rotation.set(0, p.r, 0);
       o.scale.setScalar(p.s);
       o.updateMatrix();
@@ -125,10 +124,10 @@ function Koi({ count, still }: { count: number; still: boolean }) {
     for (let i = 0; i < count; i++) {
       const dir = i % 2 ? 1 : -1;
       const a = dir * time * (0.12 + (i % 5) * 0.022) + i * 2.4;
-      const r = 1.5 + (i % 4) * 0.72 + Math.sin(time * 0.3 + i) * 0.3;
-      o.position.set(POND.center[0] + Math.cos(a) * r, 0.03, POND.center[1] + Math.sin(a) * r * 0.9);
+      const r = 1.3 + (i % 4) * 0.75 + Math.sin(time * 0.3 + i) * 0.3;
+      o.position.set(FISH_POND.center[0] + Math.cos(a) * r, 0.075, FISH_POND.center[1] + 3.6 + Math.sin(a) * r * 1.25);
       o.rotation.y = -a - (dir * Math.PI) / 2 + Math.sin(time * 5 + i * 2) * 0.13;
-      o.scale.setScalar(0.85 + (i % 3) * 0.2);
+      o.scale.setScalar(1.25 + (i % 3) * 0.3);
       o.updateMatrix();
       ref.current!.setMatrixAt(i, o.matrix);
     }
@@ -219,17 +218,17 @@ function Resort({ tier, selected, onSelect, reducedMotion }: Pick<StageProps, "t
       </mesh>
       <hemisphereLight args={["#cfe6ee", "#6d7547", 0.75]} />
       <directionalLight
-        position={[SUN.x * 70, SUN.y * 70, SUN.z * 70]}
+        position={[SUN.x * 90, SUN.y * 90, SUN.z * 90]}
         intensity={3.3}
         color="#ffdfae"
         castShadow={shadows}
         shadow-mapSize={tier === "high" ? [4096, 4096] : [2048, 2048]}
-        shadow-camera-left={-46}
-        shadow-camera-right={46}
-        shadow-camera-top={40}
-        shadow-camera-bottom={-40}
-        shadow-camera-near={10}
-        shadow-camera-far={140}
+        shadow-camera-left={-62}
+        shadow-camera-right={62}
+        shadow-camera-top={56}
+        shadow-camera-bottom={-56}
+        shadow-camera-near={1}
+        shadow-camera-far={190}
         shadow-bias={-0.0004}
         shadow-normalBias={0.05}
         shadow-radius={3}
@@ -239,8 +238,8 @@ function Resort({ tier, selected, onSelect, reducedMotion }: Pick<StageProps, "t
       {r.parts.map((p) => (
         <mesh key={p.surface} geometry={p.geometry} material={r.materials.surfaces[p.surface]} castShadow={shadows && p.surface !== "glow" && p.surface !== "glass"} receiveShadow={shadows} raycast={() => null} />
       ))}
-      {Object.entries(r.water).map(([key, w]) => (
-        <mesh key={key} geometry={w.geometry} material={w.material} receiveShadow={shadows} raycast={() => null} />
+      {r.water.map((w, i) => (
+        <mesh key={i} geometry={w.geometry} material={w.material} receiveShadow={shadows} raycast={() => null} />
       ))}
       {!shadows
         ? CONTACTS.map(([x, z, w, d]) => (
@@ -257,8 +256,8 @@ function Resort({ tier, selected, onSelect, reducedMotion }: Pick<StageProps, "t
         <Plants key={`t${k}`} plants={groups.trees[k]} geometry={r.trees[k]} crown={r.materials.tree} trunk={r.materials.trunk} shadows={shadows} />
       ))}
       {[0.1, -0.1].map((dz) => (
-        <mesh key={dz} position={[GATE.center[0], 4.4, GATE.center[1] + dz]} rotation={[0, dz > 0 ? 0 : Math.PI, 0]} material={r.materials.sign} raycast={() => null}>
-          <planeGeometry args={[GATE.width - 1.4, 0.9]} />
+        <mesh key={dz} position={[GATE.center[0], 4.95, GATE.center[1] + dz * 1.8]} rotation={[0, dz > 0 ? 0 : Math.PI, 0]} material={r.materials.sign} raycast={() => null}>
+          <planeGeometry args={[GATE.width - 0.9, 0.86]} />
         </mesh>
       ))}
       <Highlight slug={selected ?? hovered} still={reducedMotion} />
@@ -274,20 +273,31 @@ function Resort({ tier, selected, onSelect, reducedMotion }: Pick<StageProps, "t
   );
 }
 
-/** Moves the HTML tags with the camera without re-rendering React. */
+const TAGS = [
+  ...FACILITIES.map((f) => ({ id: f.slug as string, label: f.label, at: f.tag ?? f.center, y: f.height + 1.2, main: true })),
+  ...LANDMARKS.map((l) => ({ ...l, main: false })),
+];
+
+/**
+ * Moves the HTML tags with the camera without re-rendering React. Facilities
+ * always show; landmark names give way when they would overlap another tag.
+ */
 function Tags({ tags }: { tags: NonNullable<StageProps["tags"]> }) {
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera, size }) => {
-    for (const f of FACILITIES) {
-      const el = tags.current?.[f.slug];
+    const taken: [number, number, number][] = [];
+    for (const t of TAGS) {
+      const el = tags.current?.[t.id];
       if (!el) continue;
-      v.set(f.center[0], f.height + 1.2, f.center[1]).project(camera);
+      v.set(t.at[0], t.y, t.at[1]).project(camera);
       const px = ((v.x + 1) / 2) * size.width;
       const y = ((1 - v.y) / 2) * size.height;
-      const visible = v.z < 1 && px > -60 && px < size.width + 60 && y > 0 && y < size.height;
       // Keep the whole tag on screen when its building is near the edge.
-      const half = f.label.length * 3.8 + 20;
+      const half = t.label.length * 3.8 + (t.main ? 20 : 8);
       const x = Math.min(size.width - half, Math.max(half, px));
+      let visible = v.z < 1 && px > -60 && px < size.width + 60 && y > 0 && y < size.height;
+      if (visible && !t.main) visible = px === x && !taken.some(([ox, oy, oh]) => Math.abs(ox - x) < oh + half + 4 && Math.abs(oy - y) < 38);
+      if (visible) taken.push([x, y, half]);
       el.style.visibility = visible ? "visible" : "hidden";
       el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
@@ -321,7 +331,7 @@ function Rig({ selected, mode, reducedMotion, resetKey, zoom, inset }: Pick<Stag
     c.touches.one = ACTION.TOUCH_ROTATE;
     c.touches.two = mode === "explore" ? ACTION.TOUCH_DOLLY_TRUCK : ACTION.TOUCH_DOLLY;
     c.touches.three = ACTION.NONE;
-    c.setBoundary(new THREE.Box3(new THREE.Vector3(-24, 0, -20), new THREE.Vector3(24, 4, 26)));
+    c.setBoundary(new THREE.Box3(new THREE.Vector3(-25, 0, -44), new THREE.Vector3(23, 4, 39)));
   }, [mode]);
 
   useEffect(() => {
@@ -336,15 +346,17 @@ function Rig({ selected, mode, reducedMotion, resetKey, zoom, inset }: Pick<Stag
       target = [f.center[0], f.view.lookY ?? 0.6, f.center[1]];
       // Portrait screens need more distance to keep the whole footprint in view.
       const fit = (Math.max(...f.size) * 1.12) / (2 * tan * Math.min(freeAspect, 1.7));
-      view = { ...f.view, distance: Math.max(f.view.distance * 0.8, Math.min(fit, 62)) };
+      view = { ...f.view, distance: Math.max(f.view.distance * 0.8, Math.min(fit, 80)) };
       const lift = view.distance * tan;
       // Shift the look-at point so the facility sits in the uncovered part of the screen.
       target = [target[0], target[1] - lift * inset.bottom * 0.62, target[2] + lift * inset.bottom * 0.55];
     } else {
       const tall = aspect < 0.9;
       target = [OVERVIEW.target[0], tall ? OVERVIEW.portrait.y : OVERVIEW.target[1], OVERVIEW.target[2]];
+      // On phones the home page text covers the lower half, so the resort moves up.
+      if (tall && mode === "hero") target = [target[0], target[1], target[2] + 17];
       const fit = (tall ? OVERVIEW.portrait.span : OVERVIEW.span) / (2 * tan * aspect);
-      view = { azimuth: OVERVIEW.azimuth, distance: THREE.MathUtils.clamp(fit, 62, 150), elevation: tall ? OVERVIEW.portrait.elevation : OVERVIEW.elevation };
+      view = { azimuth: tall ? OVERVIEW.portrait.azimuth : OVERVIEW.azimuth, distance: THREE.MathUtils.clamp(fit, 70, 175), elevation: tall ? OVERVIEW.portrait.elevation : OVERVIEW.elevation };
     }
     const from = viewPosition(target, view);
     if (first.current && !reducedMotion) {
@@ -357,7 +369,7 @@ function Rig({ selected, mode, reducedMotion, resetKey, zoom, inset }: Pick<Stag
     if (!f) c.saveState();
     first.current = false;
     invalidate();
-  }, [selected, resetKey, aspect, reducedMotion, camera, invalidate, inset.bottom, inset.right, size.width, size.height]);
+  }, [selected, resetKey, aspect, reducedMotion, camera, invalidate, inset.bottom, inset.right, size.width, size.height, mode]);
 
   useEffect(() => {
     if (zoom.id) controls.current?.dolly(zoom.by, !reducedMotion);
@@ -369,7 +381,7 @@ function Rig({ selected, mode, reducedMotion, resetKey, zoom, inset }: Pick<Stag
       ref={controls}
       makeDefault
       minDistance={14}
-      maxDistance={155}
+      maxDistance={180}
       minPolarAngle={THREE.MathUtils.degToRad(28)}
       maxPolarAngle={THREE.MathUtils.degToRad(83)}
       azimuthRotateSpeed={0.55}
@@ -413,7 +425,7 @@ export default function ResortScene(props: StageProps) {
       onCreated={({ gl, scene, get }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 0.94;
-        scene.fog = new THREE.Fog("#d3dccb", 120, 390);
+        scene.fog = new THREE.Fog("#d3dccb", 150, 420);
         if (process.env.NODE_ENV !== "production") Object.assign(window, { __resort: get });
       }}
       onPointerMissed={(e) => {

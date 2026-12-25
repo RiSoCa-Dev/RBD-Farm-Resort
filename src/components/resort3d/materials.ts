@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { POND, type PoolShape } from "@/lib/resort-layout";
+import type { PoolShape } from "@/lib/resort-layout";
 import type { Surface } from "./kit";
 import type { ResortTextures } from "./textures";
 
@@ -36,6 +36,8 @@ export function createMaterials(t: ResortTextures, rich: boolean) {
     paving: std({ map: t.paving, roughness: 0.82, ...bump(t.paving, 1.2) }),
     wood: std({ map: t.wood, roughness: 0.62, ...bump(t.wood, 1) }),
     thatch: std({ map: t.thatch, roughness: 0.94, ...bump(t.thatch, 2.4) }),
+    metalroof: std({ map: t.metalroof, roughness: 0.5, metalness: 0.15, side: THREE.DoubleSide, ...bump(t.metalroof, 1.4) }),
+    crop: std({ map: t.crop, roughness: 0.96, envMapIntensity: 0.4 }),
     plaster: std({ map: t.plaster, roughness: 0.86, side: THREE.DoubleSide }),
     stone: std({ map: t.stone, roughness: 0.9, ...bump(t.stone, 2) }),
     fabric: std({ roughness: 0.9, side: THREE.DoubleSide }),
@@ -73,14 +75,12 @@ const NOISE = /* glsl */ `
  * Physically lit water surface. The pool floor (tiles, depth, moving light) is
  * computed in the shader, so no extra passes or transparent layers are needed.
  */
-export function waterMaterial(kind: "pool" | "pond", shape?: PoolShape, rich = true) {
+export function waterMaterial(kind: "pool" | "pond", shape: PoolShape, rich = true) {
   const m = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: kind === "pool" ? 0.07 : 0.12, metalness: 0, envMapIntensity: kind === "pool" ? 0.85 : 1.1 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = uTime;
-    shader.uniforms.uBox = { value: new THREE.Vector4(...(shape ? [...shape.center, ...shape.half] : [0, 0, 1, 1])) };
-    shader.uniforms.uRadius = { value: shape?.radius ?? 0 };
-    shader.uniforms.uLobe = { value: new THREE.Vector3(...(shape?.lobe ? [...shape.lobe.center, shape.lobe.radius] : [0, 0, 0])) };
-    shader.uniforms.uPond = { value: new THREE.Vector3(POND.center[0], POND.center[1], POND.radius) };
+    shader.uniforms.uBox = { value: new THREE.Vector4(...shape.center, ...shape.half) };
+    shader.uniforms.uRadius = { value: shape.radius };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;");
@@ -88,7 +88,7 @@ export function waterMaterial(kind: "pool" | "pond", shape?: PoolShape, rich = t
       .replace(
         "#include <common>",
         `#include <common>
-        varying vec3 vW; uniform float uTime; uniform vec4 uBox; uniform float uRadius; uniform vec3 uLobe; uniform vec3 uPond;
+        varying vec3 vW; uniform float uTime; uniform vec4 uBox; uniform float uRadius;
         ${NOISE}
         float waves(vec2 p){ return vnoise(p*1.5+vec2(uTime*.35,uTime*.22)) + .5*vnoise(p*3.4-vec2(uTime*.5,-uTime*.3)) + .22*vnoise(p*8.+uTime*.8); }
         vec2 slope(vec2 p){ float e=.07; float a=waves(p); return vec2(a-waves(p+vec2(e,0)), a-waves(p+vec2(0,e)))/e; }`,
@@ -100,7 +100,6 @@ export function waterMaterial(kind: "pool" | "pond", shape?: PoolShape, rich = t
         vec2 sl = slope(vW.xz);
         vec2 q = abs(vW.xz-uBox.xy)-uBox.zw+uRadius;
         float d = -(length(max(q,0.))+min(max(q.x,q.y),0.)-uRadius);
-        if (uLobe.z>0.) d = max(d, min(uLobe.z-length(vW.xz-uLobe.xy), 1.1));
         float depth = smoothstep(.05, 2.5, d);
         vec2 fl = vW.xz + sl*(.05+.2*depth);
         vec2 tile = abs(fract(fl*2.2)-.5);
@@ -115,8 +114,8 @@ export function waterMaterial(kind: "pool" | "pond", shape?: PoolShape, rich = t
         diffuseColor.rgb = col;`
           : /* glsl */ `
         vec2 sl = slope(vW.xz*.8)*.5;
-        vec2 pp = vW.xz-uPond.xy; float an = atan(pp.y,pp.x);
-        float edge = uPond.z*(1.+.13*sin(2.*an+.9)+.07*sin(3.*an+2.1)) - length(pp);
+        vec2 pp = uBox.zw-abs(vW.xz-uBox.xy);
+        float edge = min(pp.x,pp.y);
         vec3 col = mix(vec3(.23,.31,.16), vec3(.025,.105,.09), smoothstep(.0,2.4,edge));
         col += caustic((vW.xz+sl)*.9,uTime*.6)*vec3(.05,.08,.04);
         diffuseColor.rgb = col;`,

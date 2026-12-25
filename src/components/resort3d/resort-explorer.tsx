@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Box, Check, Map as MapIcon, Minus, Play, Plus, RotateCcw, Square, X } from "lucide-react";
 import { ResortImage } from "@/components/shared/resort-image";
 import { Button } from "@/components/ui/button";
-import { FACILITIES, type FacilitySlug } from "@/lib/resort-layout";
+import { FACILITIES, LANDMARKS, facilityLayout, picture, type FacilitySlug } from "@/lib/resort-layout";
 import { haptic } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { ResortMap } from "./resort-map";
@@ -51,7 +51,7 @@ class SceneBoundary extends Component<{ onError: () => void; children: React.Rea
   }
 }
 
-const TOUR: FacilitySlug[] = ["public-pool", "room", "fishpond", "events", "private-pool", "parking"];
+const TOUR: FacilitySlug[] = ["parking", "events", "private-pool", "public-pool", "fishpond", "room"];
 const TOUR_MS = 5200;
 
 const reducedQuery = "(prefers-reduced-motion: reduce)";
@@ -78,7 +78,7 @@ function deviceTier() {
 /** The interactive resort: 3D view with a map, facility panels and a fallback for devices without WebGL. */
 export function ResortExplorer({ mode, facilities, initial, provisional, onSelectedChange }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const tags = useRef<Partial<Record<FacilitySlug, HTMLElement | null>>>({});
+  const tags = useRef<Partial<Record<string, HTMLElement | null>>>({});
   const [tier, setTier] = useState<QualityTier | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -180,10 +180,10 @@ export function ResortExplorer({ mode, facilities, initial, provisional, onSelec
     setResetKey((k) => k + 1);
   };
 
-  const alt = hero ? "Concept view of RBD Farm and Resort with its pools, pavilion, room and fishpond among palm trees" : "";
+  const alt = hero ? "Illustrated view of RBD Farm and Resort from above, with its pools, cottages, event hall, guest house and fish farm" : "";
   const still = { alt, sizes: "100vw", loading: "eager" as const };
-  const { props: tall } = getImageProps({ ...still, src: "/images/facilities/resort-tall.webp", width: 900, height: 1470 });
-  const { props: landscape } = getImageProps({ ...still, src: "/images/facilities/resort.webp", width: 1600, height: 1000 });
+  const { props: tall } = getImageProps({ ...still, src: picture("/images/facilities/resort-tall.webp"), width: 900, height: 1470 });
+  const { props: landscape } = getImageProps({ ...still, src: picture("/images/facilities/resort.webp"), width: 1600, height: 1000 });
 
   return (
     <div ref={root} className="absolute inset-0 overflow-hidden bg-forest-900">
@@ -233,13 +233,20 @@ export function ResortExplorer({ mode, facilities, initial, provisional, onSelec
                 {f.label}
               </button>
             ))}
+            {!hero
+              ? LANDMARKS.map((l) => (
+                  <span key={l.id} ref={(el) => { tags.current[l.id] = el; }} className="resort-landmark" style={{ visibility: "hidden" }} data-dim={selected || undefined}>
+                    {l.label}
+                  </span>
+                ))
+              : null}
           </div>
         </div>
       ) : null}
 
       {showMap ? (
         <div className="absolute inset-0 bg-[#6f9a5c]">
-          <ResortMap selected={selected} onSelect={select} className={cn("size-full transition-transform duration-500", selected && !wide && "origin-top scale-[0.72]", selected && wide && "origin-left scale-[0.92]")} />
+          <ResortMap selected={selected} onSelect={select} className={cn("mt-[104px] h-[calc(100%-176px)] w-full overflow-visible transition-transform duration-500", selected && !wide && "origin-top scale-[0.72]", selected && wide && "origin-left scale-[0.92]")} />
         </div>
       ) : null}
 
@@ -271,7 +278,7 @@ export function ResortExplorer({ mode, facilities, initial, provisional, onSelec
                 {no3d ? "3D isn't available on this device. Tap an area on the map." : showMap ? "Tap an area to discover" : "Drag to explore • Pinch to zoom • Tap an area to discover"}
               </p>
             ) : null}
-            {!selected ? <p className="text-[11px] font-medium text-ivory/90 [text-shadow:0_1px_4px_rgb(0_0_0/.8)]">Concept layout. The real grounds may differ.</p> : null}
+            {!selected ? <p className="text-[11px] font-medium text-ivory/90 [text-shadow:0_1px_4px_rgb(0_0_0/.8)]">3D illustration based on the resort’s site plan</p> : null}
           </div>
 
           {!showMap ? (
@@ -326,6 +333,7 @@ function Round({ label, onClick, children }: { label: string; onClick: () => voi
 }
 
 function FacilityPanel({ facility: f, onClose, wide, hero, provisional, reduced }: { facility: ExplorerFacility; onClose: () => void; wide: boolean; hero: boolean; provisional?: boolean; reduced: boolean }) {
+  const place = facilityLayout(f.slug)?.label;
   const hidden = reduced ? { opacity: 0 } : wide ? { opacity: 0, x: 40 } : { opacity: 0, y: 220 };
   return (
     <motion.section
@@ -353,10 +361,11 @@ function FacilityPanel({ facility: f, onClose, wide, hero, provisional, reduced 
       </button>
       {wide ? (
         <div className="relative aspect-[16/9]">
-          <ResortImage src={f.image} alt={`Concept view of the ${f.name.toLowerCase()}`} fill sizes="380px" className="object-cover" />
+          <ResortImage src={f.image} alt={`Illustration of the ${f.name.toLowerCase()}`} fill sizes="380px" className="object-cover" />
         </div>
       ) : null}
       <div className="p-5 pt-6 lg:pt-5">
+        {place && !f.name.includes(place) ? <p className="pr-12 text-sm font-semibold text-palm">{place}</p> : null}
         <h2 className="pr-12 text-2xl text-forest lg:pr-0">{f.name}</h2>
         <p className="mt-1 pr-6 text-[15px] leading-snug text-slate">{f.blurb}</p>
         <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">

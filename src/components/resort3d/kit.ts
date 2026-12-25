@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export type Surface = "grass" | "paving" | "wood" | "thatch" | "plaster" | "stone" | "fabric" | "metal" | "glass" | "glow" | "paint" | "leaves" | "blossom";
+export type Surface = "grass" | "paving" | "wood" | "thatch" | "metalroof" | "crop" | "plaster" | "stone" | "fabric" | "metal" | "glass" | "glow" | "paint" | "leaves" | "blossom";
 
 type Vec3 = [number, number, number];
 interface Placement {
@@ -15,7 +15,7 @@ interface Placement {
   keepUv?: boolean;
 }
 
-const TILE: Partial<Record<Surface, number>> = { grass: 0.22, paving: 0.42, wood: 0.55, thatch: 0.45, plaster: 0.4, stone: 0.6 };
+const TILE: Partial<Record<Surface, number>> = { grass: 0.22, paving: 0.42, wood: 0.55, thatch: 0.45, metalroof: 0.4, crop: 0.12, plaster: 0.4, stone: 0.6 };
 
 /**
  * Collects primitives and merges them into one mesh per surface, so the whole
@@ -119,7 +119,8 @@ export class Kit {
   }
 
   /** Hipped roof with overhang; `ridge` is the length of the flat top line. */
-  roof(surface: Surface, w: number, d: number, h: number, ridge: number, at: Vec3, color: string) {
+  roof(surface: Surface, width: number, depth: number, h: number, ridge: number, at: Vec3, color: string, turn = false) {
+    const [w, d] = turn ? [depth, width] : [width, depth];
     const x = w / 2;
     const z = d / 2;
     const r = ridge / 2;
@@ -139,7 +140,32 @@ export class Kit {
       uv.push((front ? pos.getX(i) : pos.getZ(i)) * 0.4, pos.getY(i) * (front ? slopeZ : slopeX) * 0.4);
     }
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    this.add(surface, g, { at, color, keepUv: true });
+    this.add(surface, g, { at, rot: [0, turn ? Math.PI / 2 : 0, 0], color, keepUv: true });
+  }
+
+  /** Two-sided roof with the ridge along z (or along x with `turn`), with a little thickness at the eaves. */
+  gable(surface: Surface, w: number, d: number, h: number, at: Vec3, color: string, turn = false) {
+    const x = w / 2;
+    const z = d / 2;
+    const t = 0.16;
+    const quad = (a: Vec3, b: Vec3, c: Vec3, e: Vec3) => [...a, ...b, ...c, ...a, ...c, ...e];
+    const pos = [
+      ...quad([x, 0, z], [x, 0, -z], [0, h, -z], [0, h, z]),
+      ...quad([-x, 0, -z], [-x, 0, z], [0, h, z], [0, h, -z]),
+      ...quad([x, -t, -z], [x, -t, z], [0, h - t, z], [0, h - t, -z]),
+      ...quad([-x, -t, z], [-x, -t, -z], [0, h - t, -z], [0, h - t, z]),
+      ...quad([x, -t, z], [x, -t, -z], [x, 0, -z], [x, 0, z]),
+      ...quad([-x, -t, -z], [-x, -t, z], [-x, 0, z], [-x, 0, -z]),
+      ...[1, -1].flatMap((s) => [...(s > 0 ? quad([-x, -t, z], [0, h - t, z], [0, h, z], [-x, 0, z]) : quad([-x, 0, -z], [0, h, -z], [0, h - t, -z], [-x, -t, -z])), ...(s > 0 ? quad([0, h - t, z], [x, -t, z], [x, 0, z], [0, h, z]) : quad([0, h, -z], [x, 0, -z], [x, -t, -z], [0, h - t, -z]))]),
+    ];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    const slope = Math.hypot(h, x) / h;
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i + 2] * 0.4, pos[i + 1] * slope * 0.4);
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    this.add(surface, g, { at, rot: [0, turn ? Math.PI / 2 : 0, 0], color, keepUv: true });
   }
 
   /** Leaf cards filling a box, used for hedges and planting beds. */

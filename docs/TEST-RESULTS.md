@@ -32,7 +32,8 @@ The database tests cover room and event overlaps, a full session, 12 groups raci
 ## Known limitations
 
 - Prices, limits, hours and policies are provisional. Address, contacts and accounts are blank until you add them.
-- The 3D layout and its pictures are concepts, not a survey or photos of the resort.
+- The 3D layout was traced from the site plan picture. Positions and proportions follow it, but the metres are estimates and the pictures are illustrations.
+- The function room, cottages, reception and kiddie pool appear in the 3D view and map for guidance. They can't be booked on their own.
 - GCash, Maya and bank payments are checked by hand. There is no "Pay online" button yet.
 - No push or SMS notifications.
 - One promotion per booking. Guests can't reschedule by themselves.

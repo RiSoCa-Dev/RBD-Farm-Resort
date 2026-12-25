@@ -142,6 +142,50 @@ function thatch(size: number) {
   return finish(c);
 }
 
+/** Ribbed metal roofing: seams run from ridge to eave. */
+function metalroof(size: number) {
+  const { c, g } = canvas(size);
+  g.fillStyle = "#e4e6ea";
+  g.fillRect(0, 0, size, size);
+  const ribs = 8;
+  const w = size / ribs;
+  for (let i = 0; i < ribs; i++) {
+    const grad = g.createLinearGradient(i * w, 0, i * w + w, 0);
+    grad.addColorStop(0, "rgba(255,255,255,.75)");
+    grad.addColorStop(0.1, "rgba(20,24,34,.42)");
+    grad.addColorStop(0.2, "rgba(20,24,34,.05)");
+    grad.addColorStop(0.92, "rgba(20,24,34,.02)");
+    grad.addColorStop(1, "rgba(255,255,255,.7)");
+    g.fillStyle = grad;
+    g.fillRect(i * w, 0, w, size);
+  }
+  speckle(g, size, seeded(59), size * 2, 0.035, [0.5, 2.5]);
+  return finish(c, { anisotropy: 8 });
+}
+
+/** Rows of young crops with soil between them. */
+function crop(size: number) {
+  const { c, g } = canvas(size);
+  const rnd = seeded(61);
+  g.fillStyle = "#7c7156";
+  g.fillRect(0, 0, size, size);
+  const rows = 8;
+  const w = size / rows;
+  for (let r = 0; r < rows; r++)
+    for (let i = 0; i < size * 1.6; i++) {
+      const x = (r + 0.5) * w + (rnd() + rnd() - 1) * w * 0.42;
+      const y = rnd() * size;
+      const v = 120 + rnd() * 120;
+      g.strokeStyle = `rgba(${v * 0.92},${v},${v * 0.62},.8)`;
+      g.lineWidth = size / 300 + rnd();
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + (rnd() - 0.5) * w * 0.7, y - rnd() * w * 0.35);
+      g.stroke();
+    }
+  return finish(c, { anisotropy: 8 });
+}
+
 function plaster(size: number) {
   const { c, g } = canvas(size);
   g.fillStyle = "#f2f0ec";
@@ -286,6 +330,8 @@ export function createTextures(detail: 256 | 512) {
     paving: paving(detail),
     wood: wood(detail),
     thatch: thatch(detail),
+    metalroof: metalroof(256),
+    crop: crop(detail),
     plaster: plaster(256),
     stone: stone(detail),
     frond: frond(),

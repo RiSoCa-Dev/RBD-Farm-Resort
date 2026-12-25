@@ -76,6 +76,6 @@ docs/                    this documentation
 
 ## The 3D resort
 
-Everything is built in code from simple shapes, so there are no model files to download. It loads after the page is usable and only when the device can run it. `quality.ts` picks low, medium or high from the device, and drops a level if frames are slow. It stops drawing when it is off screen or nothing moves, and follows the reduced motion setting. Without WebGL, or if 3D fails, the same facilities work from a still picture and the 2D map. Try `/explore?quality=low`, `medium`, `high` or `none`.
+Everything is built in code from simple shapes, so there are no model files to download. It loads after the page is usable and only when the device can run it. `quality.ts` picks low, medium or high from the device, and drops a level if frames are slow. It stops drawing when it is off screen or nothing moves, and follows the reduced motion setting. Without WebGL, or if 3D fails, the same facilities work from a still picture and the 2D map. Positions, buildings and labels live in `src/lib/resort-layout.ts`, traced from the site plan. Both the 3D view and the 2D map read from it. Try `/explore?quality=low`, `medium`, `high` or `none`.
 
 The database still calls facilities `pools` (table, columns and `/admin/pools`). Renaming them would have broken existing data for no benefit.

@@ -145,7 +145,7 @@ export default async function BookingDetailPage({ params }: { params: Promise<{ 
             <CardHeader title="Reservation" />
             <CardBody>
               <dl className="grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                <Item icon={<CalendarDays />} label="Date" value={b.end_date ? `${formatDate(b.booking_date)} to ${formatDate(b.end_date)}` : formatDate(b.booking_date, "long")} />
+                <Item icon={<CalendarDays />} label="Date" value={b.end_date && b.end_date > b.booking_date ? `${formatDate(b.booking_date)} to ${formatDate(b.end_date)}` : formatDate(b.booking_date, "long")} />
                 <Item icon={<Clock />} label={b.pools.name} value={b.schedule_label ?? b.booking_periods?.name ?? ""} />
                 <Item icon={<Users />} label="Guests" value={partyLabel(b)} />
                 <Item icon={<FileText />} label="Preferred payment" value={b.preferred_payment_method ? PAYMENT_METHOD[b.preferred_payment_method as keyof typeof PAYMENT_METHOD] : "—"} />

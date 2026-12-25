@@ -71,7 +71,7 @@ async function build(kind: string, sp: URLSearchParams, from: string | undefined
         rows.map((r) => [
           r.reference,
           r.booking_date,
-          r.end_date,
+          r.end_date && r.end_date > r.booking_date ? r.end_date : "",
           r.schedule_label ?? r.booking_periods?.name,
           r.pools?.name,
           r.contact_name ?? r.customers?.full_name,

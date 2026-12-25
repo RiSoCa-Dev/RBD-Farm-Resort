@@ -5,17 +5,10 @@ import { inviteStaffUser, saveEmployee, updateUserRoles } from "@/server/actions
 import { ActionForm, SubmitButton, useFieldError } from "@/components/ui/action-form";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
+import { POSITIONS, ROLES } from "@/lib/staff-options";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/form";
 
-export const POSITIONS = ["Administrator", "Resort Manager", "Receptionist", "Cashier", "Maintenance Staff", "Resort Staff"];
-export const ROLES: [string, string, string][] = [
-  ["super_admin", "Super Admin", "Full access, including users, settings and audit logs."],
-  ["manager", "Manager", "Bookings, approvals, pools, customers, expenses, reports, content."],
-  ["receptionist", "Receptionist", "Create and manage bookings, check-ins, customers."],
-  ["cashier", "Cashier", "Record and verify payments, refunds, expenses, financial reports."],
-  ["staff", "Staff", "View the calendar and bookings only."],
-];
 
 export interface EmployeeValue {
   id: string;

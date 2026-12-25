@@ -27,7 +27,7 @@ export const viewport: Viewport = { themeColor: "#0A1713", width: "device-width"
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${figtree.variable} ${marcellus.variable}`}>
+    <html data-scroll-behavior="smooth" lang="en" className={`${figtree.variable} ${marcellus.variable}`}>
       <body>
         {children}
         <RegisterServiceWorker />

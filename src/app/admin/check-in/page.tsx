@@ -108,7 +108,7 @@ function ArrivalCard({ a, canOpen }: { a: Arrival; canOpen: boolean }) {
   const balance = Number(a.balance_due);
   const rows: [string, string][] = [
     ["Facility", a.facility],
-    ["Date", a.end_date ? `${formatDate(a.booking_date)} to ${formatDate(a.end_date)}` : formatDate(a.booking_date, "long")],
+    ["Date", a.end_date && a.end_date > a.booking_date ? `${formatDate(a.booking_date)} to ${formatDate(a.end_date)}` : formatDate(a.booking_date, "long")],
     ["Schedule", a.schedule || `${formatClock(a.start_at)} to ${formatClock(a.end_at)}`],
     ["Guests", String(a.guests)],
     ["Mobile", a.mobile],

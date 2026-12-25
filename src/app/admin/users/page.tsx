@@ -52,7 +52,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Users & Permissions" description="Staff logins and what each role can do. All role changes are logged." actions={<InviteUserDialog allowSuper={isSuper} />} />
+      <PageHeader title="Users and roles" description="Staff logins and what each role can do. All role changes are logged." actions={<InviteUserDialog allowSuper={isSuper} />} />
       <Card className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
           <div className="flex gap-1">

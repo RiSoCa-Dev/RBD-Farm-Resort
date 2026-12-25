@@ -35,5 +35,5 @@ export async function signIn(page: Page, user: { email: string; password: string
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(`**${next}`);
+  await page.waitForURL((url) => url.pathname === next);
 }

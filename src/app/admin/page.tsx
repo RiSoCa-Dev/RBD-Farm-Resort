@@ -80,7 +80,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <section aria-label="Today" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Today" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Stat label="Today's bookings" value={d.ops.todays_bookings} hint={`${d.ops.todays_checked_in} checked in`} icon={<CalendarClock />} accent />
         <Stat label="Waiting for you" value={d.ops.pending_reservations} hint="Awaiting payment or review" icon={<Hourglass />} />
         <Stat label="Confirmed upcoming" value={d.ops.confirmed_upcoming} hint="From today onward" icon={<CalendarCheck />} />
@@ -114,7 +114,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       </div>
 
       {fin ? (
-        <section aria-label="Finance" className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label="Finance" className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Stat label="Payments collected" value={peso(fin.payments_collected)} hint="Verified payments in range" icon={<Banknote />} />
           <Stat label="Expenses" value={peso(fin.expenses)} hint={fin.refunds > 0 ? `+ ${peso(fin.refunds)} refunds` : "Recorded expenses"} icon={<Receipt />} />
           <Stat label="Net cash position" value={peso(fin.net_cash_position)} hint="Collected, less refunds and expenses" icon={<Wallet />} accent />
@@ -125,13 +125,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
           <Stat label="Average occupancy" value={`${occupancyAvg.toFixed(0)}%`} hint="Booked days in range" icon={<Clock />} />
         </section>
       ) : (
-        <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Stat label="Bookings in range" value={d.ops.range_bookings} icon={<CalendarCheck />} />
           <Stat label="Average occupancy" value={`${occupancyAvg.toFixed(0)}%`} icon={<Clock />} />
         </section>
       )}
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         {fin ? (
           <Card className="xl:col-span-2">
             <CardHeader title="Revenue vs expenses" description="Verified payments received and expenses recorded per day" />
@@ -185,7 +185,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card>
           <CardHeader title="Upcoming check-ins" description="Next 7 days" action={<Link href="/admin/calendar" className="text-sm font-semibold text-palm hover:underline">Calendar</Link>} />
           {d.ops.upcoming_checkins.length === 0 ? (

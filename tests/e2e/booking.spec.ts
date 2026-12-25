@@ -156,3 +156,22 @@ test("the server ignores prices sent by the browser and rejects bad dates", asyn
     expect(bad.status()).toBeGreaterThanOrEqual(400);
   }
 });
+
+test("receipts must be real images or PDFs, and belong to the guest's own booking", async ({ page, request }) => {
+  await page.goto(`/book?facility=public-pool&date=${day(17)}`);
+  await page.getByText("Afternoon Session").first().click();
+  await next(page);
+  await fillContact(page, "Upload Guest");
+  await next(page);
+  await next(page);
+  const ref = await pay(page, "GCash", "Reserve and pay deposit");
+  await page.locator('input[type="file"]').setInputFiles({ name: "receipt.png", mimeType: "image/png", buffer: Buffer.from("<script>alert(1)</script>") });
+  await page.getByLabel(/reference number/i).fill("FAKE123456");
+  await page.getByRole("button", { name: /send|submit/i }).click();
+  await expect(page.getByText(/Unsupported file/).first()).toBeVisible();
+  // Someone else, without the private link or code.
+  const res = await request.post(`/api/bookings/${ref}/payments`, { multipart: { amount: "90", method: "gcash", externalReference: "X123456", proof: { name: "r.png", mimeType: "image/png", buffer: RECEIPT } } });
+  expect(res.status()).toBeGreaterThanOrEqual(400);
+  const { data } = await db().from("bookings").select("payments(id)").eq("reference", ref).single();
+  expect(data!.payments).toEqual([]);
+});

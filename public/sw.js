@@ -10,7 +10,15 @@ const FILES = `rbd-files-${VERSION}`;
 const MAX_FILES = 160;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(["/offline", "/icons/icon-192.png", "/images/facilities/sunset.webp"].map((u) => new Request(u, { cache: "reload" })))));
+  event.waitUntil(
+    (async () => {
+      const shell = await caches.open(SHELL);
+      await shell.addAll(["/offline", "/icons/icon-192.png", "/images/facilities/sunset.webp"].map((u) => new Request(u, { cache: "reload" })));
+      // The offline page needs its own styles and scripts, or its button would do nothing.
+      const html = await (await shell.match("/offline")).text();
+      await shell.addAll([...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+\.(?:css|js|woff2)/g) || [])]);
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {

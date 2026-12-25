@@ -62,8 +62,8 @@ export default async function EditFacilityPage({ params }: { params: Promise<{ i
     <>
       <Link href="/admin/pools" className="mb-3 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-palm hover:underline"><ArrowLeft className="size-4" /> Facilities</Link>
       <PageHeader title={f.name} description={f.is_published ? "Shown on the website." : "Hidden from the website."} actions={f.is_published && href ? <Button asChild variant="outline"><a href={href} target="_blank" rel="noopener noreferrer"><ExternalLink /> View on site</a></Button> : null} />
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
-        <div className="grid content-start gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_1fr]">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-6">
           <Card>
             <CardHeader title="Details" />
             <CardBody><FacilityForm pool={f} amenities={(amenities ?? []) as Amenity[]} selectedAmenities={(selected ?? []).map((s) => s.amenity_id as string)} depositPercent={settings.depositPercent} /></CardBody>
@@ -88,7 +88,7 @@ export default async function EditFacilityPage({ params }: { params: Promise<{ i
           </Card>
         </div>
         {isBookable(f) ? (
-          <div className="grid content-start gap-6">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-6">
             {timed ? (
               <CatalogEditor
                 title="Packages"

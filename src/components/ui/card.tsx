@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { Tone } from "@/lib/format";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-[var(--radius-card)] border border-line/80 bg-white shadow-soft", className)} {...props} />;
+  return <div className={cn("min-w-0 rounded-[var(--radius-card)] border border-line/80 bg-white shadow-soft", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -75,15 +75,15 @@ export function Stat({
   accent?: boolean;
 }) {
   return (
-    <Card className={cn("relative overflow-hidden p-5", accent && "border-champagne/60")}>
+    <Card className={cn("relative overflow-hidden p-4 sm:p-5", accent && "border-champagne/60")}>
       {accent ? <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-champagne to-gold" /> : null}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate">{label}</p>
-          <p className="mt-2 truncate text-2xl font-bold text-forest tabular-nums">{value}</p>
+          <p className="text-sm font-medium text-slate">{label}</p>
+          <p className="mt-1.5 truncate text-xl sm:text-2xl font-bold text-forest tabular-nums">{value}</p>
           {hint ? <p className="mt-1 text-xs text-slate">{hint}</p> : null}
         </div>
-        {icon ? <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-ivory text-palm [&_svg]:size-5">{icon}</div> : null}
+        {icon ? <div className="hidden size-10 shrink-0 place-items-center sm:grid rounded-xl bg-ivory text-palm [&_svg]:size-5">{icon}</div> : null}
       </div>
     </Card>
   );

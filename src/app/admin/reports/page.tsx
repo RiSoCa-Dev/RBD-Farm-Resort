@@ -67,7 +67,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         title="Reports"
         description={`${formatDate(range.from, "long")} – ${formatDate(range.to, "long")}`}
         actions={
-          <div className="flex gap-2 print:hidden">
+          <div className="flex flex-wrap gap-2 print:hidden">
             <Button asChild variant="outline">
               <a href={`/api/admin/export/bookings?${qs}`}><Download /> Bookings CSV</a>
             </Button>
@@ -89,7 +89,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <Stat label="Bookings in range" value={String(bookings.length)} />
         <Stat label="Checked in / completed" value={String(served.length)} />
         <Stat label="Guests served" value={guestsServed.toLocaleString("en-PH")} />
-        <Stat label="Cancelled · No-show" value={`${bookings.filter((b) => ["cancelled", "rejected"].includes(b.status)).length} · ${bookings.filter((b) => b.status === "no_show").length}`} />
+        <Stat label="Cancelled, and no-shows" value={`${bookings.filter((b) => ["cancelled", "rejected"].includes(b.status)).length}, and ${bookings.filter((b) => b.status === "no_show").length}`} />
       </div>
       <div className="mb-8 grid gap-6 lg:grid-cols-3">
         <Card>
@@ -105,7 +105,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <CardBody className="grid gap-3">
             {occupancy.map((o) => (
               <div key={o.pool}>
-                <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-ink">{o.pool}</span><span className="tabular-nums text-slate">{Number(o.rate).toFixed(0)}% · {o.booked_days}/{o.days} days</span></div>
+                <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-ink">{o.pool}</span><span className="tabular-nums text-slate">{Number(o.rate).toFixed(0)}%, {o.booked_days}/{o.days} days</span></div>
                 <div className="h-2 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-palm" style={{ width: `${Math.min(100, Number(o.rate))}%` }} /></div>
               </div>
             ))}

@@ -8,12 +8,13 @@ import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { RangeFilter } from "@/components/admin/range-filter";
 import { HorizontalMoneyBars } from "@/components/admin/charts";
-import { CategoryDialog, EXPENSE_METHODS, ExpenseDialog, VoidExpenseDialog, type ExpenseFormValue } from "@/components/admin/expense-forms";
+import { CategoryDialog, ExpenseDialog, VoidExpenseDialog, type ExpenseFormValue } from "@/components/admin/expense-forms";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Stat } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { formatDate, peso } from "@/lib/format";
+import { EXPENSE_METHODS } from "@/lib/staff-options";
 import { firstParam } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Expenses" };

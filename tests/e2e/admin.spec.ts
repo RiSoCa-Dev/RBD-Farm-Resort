@@ -21,8 +21,8 @@ async function book(name: string, date: string, status = "confirmed") {
   return b;
 }
 
-test("owner creates, edits and confirms a walk-in private pool booking", async ({ page }, info) => {
-  const date = day(info.project.name === "phone" ? 20 : 21);
+test("owner creates, edits and confirms a walk-in private pool booking", async ({ page }) => {
+  const date = day(60 + Math.floor(Math.random() * 100)); // a fresh day, so the test can run again on the same database
   await signIn(page, OWNER);
   await page.goto(`/admin/bookings/new?date=${date}`);
   await page.getByLabel("Facility").selectOption({ label: "Private Pool" });
@@ -42,23 +42,25 @@ test("owner creates, edits and confirms a walk-in private pool booking", async (
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: /Change schedule/ }).click();
   await expect(page.getByRole("button", { name: "1:00 PM to 4:00 PM", exact: true })).toBeEnabled();
-  await page.getByRole("dialog").getByText("Family Package").click();
+  await page.getByRole("dialog").getByText("Private Extended").click();
   await page.getByRole("dialog").getByRole("button", { name: /10:00 AM to/ }).click();
   await page.getByLabel("Reason for change (logged)").fill("Guest asked for more time");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(main(page).getByText("₱4,000.00").first()).toBeVisible();
+  await expect(main(page).getByText("₱4,500.00").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Record payment" }).click();
-  await page.getByRole("dialog").getByLabel("Amount (₱)").fill("1200");
+  await page.getByRole("dialog").getByLabel("Amount (₱)").fill("1350");
   await page.getByRole("dialog").getByRole("button", { name: "Record payment" }).click();
   await expect(main(page).getByText("Confirmed").first()).toBeVisible();
-  await expect(main(page).getByText("₱2,800.00").first()).toBeVisible();
+  await expect(main(page).getByText("₱3,150.00").first()).toBeVisible();
 });
 
 test("staff check a guest in with the voucher code, and see nothing else", async ({ page }, info) => {
-  const today = await book(`Arriving ${info.project.name}`, day(0)).catch(() => null);
-  test.skip(!today, "The last session of today is already over.");
-  const { data } = await db().from("booking_checkins").select("token").eq("booking_id", today!.id).single();
+  const b = await book(`Arriving ${info.project.name}`, day(info.project.name === "phone" ? 26 : 27));
+  // Moved to right now, so the test works at any hour.
+  const hour = 3600_000;
+  await db().from("bookings").update({ booking_date: day(0), end_date: null, start_at: new Date(Date.now() - hour).toISOString(), end_at: new Date(Date.now() + 3 * hour).toISOString() }).eq("id", b.id);
+  const { data } = await db().from("booking_checkins").select("token").eq("booking_id", b.id).single();
   await signIn(page, STAFF);
   await page.goto(`/admin/check-in?c=${data!.token}`);
   await expect(page.getByRole("heading", { name: `Arriving ${info.project.name}` })).toBeVisible();
@@ -102,8 +104,8 @@ test("blocking a date closes it for guests", async ({ page }, info) => {
   await dialog.getByLabel("To date").fill(day(33));
   await dialog.getByLabel("Reason").fill("Stage repair");
   await dialog.getByRole("button", { name: "Schedule" }).click();
-  await expect(page.getByText(/Stage repair/)).toBeVisible();
-  const { data: pool } = await db().from("pools").select("id").eq("slug", "event-area").single();
+  await expect(page.getByText(/Stage repair/).first()).toBeVisible();
+  const { data: pool } = await db().from("pools").select("id").eq("slug", "events").single();
   const res = await page.request.get(`/api/day?facility=${pool!.id}&date=${day(33)}&minutes=240`);
   const slots = ((await res.json()) as { slots: { status: string }[] }).slots;
   expect(slots.length).toBeGreaterThan(0);

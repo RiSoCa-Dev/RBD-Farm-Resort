@@ -100,7 +100,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               {rows.map((b) => (
                 <Tr key={b.id}>
                   <Td>
-                    <Link href={`/admin/bookings/${b.id}`} className="font-mono text-xs font-semibold text-palm hover:underline">{b.reference}</Link>
+                    <Link href={`/admin/bookings/${b.id}`} className="whitespace-nowrap font-mono text-xs font-semibold text-palm hover:underline">{b.reference}</Link>
                     {b.cancellation_requested_at && ["pending", "awaiting_payment", "payment_verification", "confirmed"].includes(b.status) ? (
                       <span className="mt-1 block text-[11px] font-semibold text-danger">Cancellation requested</span>
                     ) : null}
@@ -113,7 +113,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
                     <p className="text-forest">{b.pools?.name}</p>
                     <p className="text-xs text-slate">{b.schedule_label ?? b.booking_periods?.name}, {b.guests} {b.guests === 1 ? "guest" : "guests"}</p>
                   </Td>
-                  <Td className="whitespace-nowrap">{formatDate(b.booking_date)}{b.end_date ? <span className="block text-xs text-slate">to {formatDate(b.end_date)}</span> : null}</Td>
+                  <Td className="whitespace-nowrap">{formatDate(b.booking_date)}{b.end_date && b.end_date > b.booking_date ? <span className="block text-xs text-slate">to {formatDate(b.end_date)}</span> : null}</Td>
                   <Td className="text-right tabular-nums">{peso(b.total_amount)}</Td>
                   <Td className="text-right tabular-nums">{b.balance ? peso(b.balance.balance_due) : "—"}</Td>
                   <Td>{b.balance ? <PaymentStateBadge state={b.balance.payment_state} /> : null}</Td>

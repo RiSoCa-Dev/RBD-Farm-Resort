@@ -3,12 +3,13 @@ import { Mail, Phone, Users } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/admin/page-header";
-import { EmployeeDialog, POSITIONS, type EmployeeValue } from "@/components/admin/staff-forms";
+import { EmployeeDialog, type EmployeeValue } from "@/components/admin/staff-forms";
 import { Badge, Card, EmptyState } from "@/components/ui/card";
 import { Select } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { formatDate, type Tone } from "@/lib/format";
+import { POSITIONS } from "@/lib/staff-options";
 import { firstParam } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Employees" };
@@ -31,7 +32,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title="Employees" description="Resort staff records. Login access is managed under Users & Permissions." actions={canManage ? <EmployeeDialog accounts={accounts} /> : null} />
+      <PageHeader title="Employees" description="Resort staff records. Login access is managed under Users and roles." actions={canManage ? <EmployeeDialog accounts={accounts} /> : null} />
       <Card>
         <form className="flex flex-wrap gap-3 border-b border-line p-4">
           <Select name="position" defaultValue={position ?? ""} aria-label="Position" className="w-52">

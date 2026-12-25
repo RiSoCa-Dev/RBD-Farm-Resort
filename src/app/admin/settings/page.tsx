@@ -7,12 +7,18 @@ import { getSettingsMap, sv } from "@/server/settings-admin";
 import { toggleSetupItem } from "@/server/actions/settings";
 import { emailConfigured } from "@/lib/email";
 import { PageHeader } from "@/components/admin/page-header";
-import { BookingSettingsForm, GcashForm } from "@/components/admin/settings-forms";
+import { AccountForm, BookingSettingsForm, type AccountValue } from "@/components/admin/settings-forms";
 import { InlineAction } from "@/components/admin/inline-action";
 import { Badge, Card, CardBody, CardHeader } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Settings" };
+
+const ACCOUNTS = [
+  { method: "gcash", key: "booking.gcash", title: "GCash account", description: "Needed before guests can pay by GCash." },
+  { method: "maya", key: "booking.maya", title: "Maya account", description: "Needed before guests can pay by Maya." },
+  { method: "bank_transfer", key: "booking.bank", title: "Bank account", description: "Needed before guests can pay by bank transfer." },
+] as const;
 
 export default async function SettingsPage() {
   await requirePermission("settings.manage", "/admin/settings");
@@ -24,20 +30,22 @@ export default async function SettingsPage() {
   const setup = (items ?? []) as unknown as { key: string; label: string; description: string; link: string; confirmed_at: string | null; confirmer: { full_name: string } | null }[];
   const done = setup.filter((i) => i.confirmed_at).length;
   const num = (k: string, d: number) => (Number.isFinite(Number(s[k])) ? Number(s[k]) : d);
-  const gcash = (s["booking.gcash"] ?? { account_name: "", account_number: "", qr_image_url: null }) as { account_name: string; account_number: string; qr_image_url: string | null };
+  const accounts = ACCOUNTS.map((a) => ({ ...a, value: { account_name: "", account_number: "", qr_image_url: null, ...((s[a.key] ?? {}) as Partial<AccountValue>) } }));
 
   return (
     <>
-      <PageHeader title="Settings" description="Business rules for bookings and payments. Website text and photos live in Website Content." />
+      <PageHeader title="Settings" description="Rules for bookings and payments. Website text and photos are in Website content." />
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <div className="grid content-start gap-6">
           <Card>
-            <CardHeader title="Booking & payment rules" />
+            <CardHeader title="Booking and payment rules" />
             <CardBody>
               <BookingSettingsForm
                 value={{
-                  mode: sv(s, "booking.mode", "whole_day"),
-                  reservationFee: num("booking.reservation_fee", 1000),
+                  depositPercent: num("booking.deposit_percent", 30),
+                  cashHoldHours: num("booking.cash_hold_hours", 24),
+                  paymentNote: sv(s, "booking.payment_note"),
+                  provisionalRates: s["pricing.provisional"] !== false,
                   feeRefundable: s["booking.fee_refundable"] === true,
                   holdHours: num("booking.hold_hours", 24),
                   minNoticeHours: num("booking.min_notice_hours", 2),
@@ -52,17 +60,19 @@ export default async function SettingsPage() {
               />
             </CardBody>
           </Card>
-          <Card>
-            <CardHeader title="GCash receiving account" description="Required before customers can pay by GCash." action={gcash.account_number ? <Badge tone="green">Set up</Badge> : <Badge tone="amber">Not set</Badge>} />
-            <CardBody><GcashForm value={gcash} /></CardBody>
-          </Card>
+          {accounts.map((a) => (
+            <Card key={a.method}>
+              <CardHeader title={a.title} description={a.description} action={a.value.account_number ? <Badge tone="green">Set up</Badge> : <Badge tone="amber">Not set</Badge>} />
+              <CardBody><AccountForm method={a.method} value={a.value} /></CardBody>
+            </Card>
+          ))}
           <Card>
             <CardHeader title="System" />
             <CardBody className="grid gap-2 text-sm">
-              <p>Time zone: <strong>{sv(s, "system.timezone", "Asia/Manila")}</strong> · Currency: <strong>{sv(s, "system.currency", "PHP")}</strong></p>
+              <p>Time zone: <strong>{sv(s, "system.timezone", "Asia/Manila")}</strong>. Currency: <strong>{sv(s, "system.currency", "PHP")}</strong>.</p>
               <p>
                 Email sending: {emailConfigured() ? <Badge tone="green">Configured</Badge> : <Badge tone="amber">Not configured</Badge>}{" "}
-                <span className="text-slate">Set RESEND_API_KEY and EMAIL_FROM on the server. Until then, emails are logged as skipped and customers rely on the tracking page.</span>
+                <span className="text-slate">{emailConfigured() ? "Guests get booking updates by email." : "Add RESEND_API_KEY and EMAIL_FROM on the server to send emails. Until then guests check their booking page."}</span>
               </p>
               <p className="text-slate">SMS notifications are not connected.</p>
             </CardBody>
@@ -73,12 +83,12 @@ export default async function SettingsPage() {
           <div className="mx-5 mt-4 h-2 overflow-hidden rounded-full bg-mist"><div className="h-full bg-gold" style={{ width: `${setup.length ? (done / setup.length) * 100 : 0}%` }} /></div>
           <ul className="grid gap-1 p-3">
             {setup.map((i) => (
-              <li key={i.key} className="flex items-start gap-3 rounded-xl p-2 hover:bg-pale/60">
+              <li key={i.key} className="flex items-start gap-3 rounded-xl p-2 hover:bg-ivory/60">
                 {i.confirmed_at ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" /> : <Circle className="mt-0.5 size-5 shrink-0 text-slate" />}
                 <div className="flex-1 text-sm">
-                  <Link href={i.link} className="font-semibold text-navy hover:text-royal hover:underline">{i.label}</Link>
+                  <Link href={i.link} className="font-semibold text-forest hover:text-palm hover:underline">{i.label}</Link>
                   <p className="text-slate">{i.description}</p>
-                  {i.confirmed_at ? <p className="text-xs text-success">Confirmed by {i.confirmer?.full_name || "staff"} · {formatDateTime(i.confirmed_at)}</p> : null}
+                  {i.confirmed_at ? <p className="text-xs text-success">Confirmed by {i.confirmer?.full_name || "staff"}, {formatDateTime(i.confirmed_at)}</p> : null}
                 </div>
                 <InlineAction action={toggleSetupItem} fields={{ key: i.key, confirmed: i.confirmed_at ? "false" : "true" }}>
                   {i.confirmed_at ? "Undo" : "Mark done"}

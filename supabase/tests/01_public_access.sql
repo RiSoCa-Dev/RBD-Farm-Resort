@@ -7,18 +7,18 @@ begin
   perform tests.anon_claims();
   set local role anon;
   select count(*) into v_count from public.pools;
-  perform tests.assert(v_count = 0, 'unpublished pools must be hidden from anon');
+  perform tests.assert(v_count = 6, 'only the six published facilities are visible to anon');
   reset role;
 
-  update public.pools set is_published = true;
+  update public.pools set is_published = true where slug in ('pool-1', 'pool-2', 'pool-3');
   update public.website_settings set value = '{"account_name": "RBD Farms", "account_number": "09170000000", "qr_image_url": null}'
     where key = 'booking.gcash';
 
   set local role anon;
   select count(*) into v_count from public.pools;
-  perform tests.assert(v_count = 3, 'published pools visible to anon');
+  perform tests.assert(v_count = 9, 'published pools visible to anon');
   select count(*) into v_count from public.amenities;
-  perform tests.assert(v_count = 7, 'amenities visible to anon');
+  perform tests.assert(v_count = 5, 'amenities visible to anon');
   select count(*) into v_count from public.website_settings where key = 'booking.auto_confirm_on_payment';
   perform tests.assert(v_count = 0, 'private settings hidden from anon');
   select count(*) into v_count from public.website_settings where key = 'hero.heading';
@@ -43,7 +43,7 @@ begin
   perform tests.expect_error($q$select public.financial_report(current_date, current_date)$q$, '%permission denied%');
   perform tests.expect_error($q$select * from public.booking_balances$q$, '%permission denied%');
   -- Staff-only booking sources are refused for anonymous callers.
-  perform tests.expect_error(format($q$select public.create_booking(%L, current_date + 5, %L, 5, 'Eve Intruder', '09170000001', 'eve@x.co', '', 'gcash', null, 'walk_in')$q$,
-    tests.pool('pool-1'), tests.period('whole_day')), '%PERMISSION_DENIED%');
+  perform tests.expect_error(format($q$select tests.create_booking(%L, current_date + 5, %L, 5, 'Eve Intruder', '09170000001', 'eve@x.co', '', 'gcash', null, 'walk_in')$q$,
+    tests.pool('pool-1'), 'Whole Day'), '%PERMISSION_DENIED%');
   reset role;
 end $$;

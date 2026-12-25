@@ -37,7 +37,10 @@ psql "$SUPABASE_DB_URL" -f supabase/seed.sql
 | `20261219000006_security.sql` | Row Level Security, grants, storage buckets and policies |
 | `20261219000007_realtime.sql` | Realtime publication for staff notifications |
 | `20261219000008_admin_extras.sql` | Export logging |
-| `seed.sql` | **Draft** settings, 3 unpublished pools, periods, amenities, expense categories, placeholder gallery, launch checklist |
+| `20261225000001_facilities.sql` | The six facilities, packages, extras, sessions, special dates, promotions, announcements, reviews, FAQs, check-in records |
+| `20261225000002_reservation_engine.sql` | Availability, prices, bookings for all facilities, QR check-in, reminders |
+| `20261225000003_reports_and_privileges.sql` | Dashboard and reports, gateway payments, function permissions |
+| `seed.sql` | **Draft** settings, amenities, expense categories, launch checklist |
 
 The seed creates **no user accounts and no passwords**.
 
@@ -64,6 +67,8 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SITE_URL` | yes | Used for email links and auth redirects |
 | `SETUP_TOKEN` | for first run | ≥ 24 random characters; remove after the first admin exists |
 | `GUEST_ACCESS_SECRET` | recommended | Signs the guest booking cookie. Falls back to the secret key if unset |
+| `CRON_SECRET` | optional | At least 16 random characters. Lets Vercel send the daily visit reminders |
+| `PAYMONGO_WEBHOOK_SECRET`, `PAYMONGO_LIVE` | optional | Leave blank. See [Payment workflow](PAYMENT-WORKFLOW.md#online-gateway-prepared-off) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | optional | Enables booking/payment emails. Without them, emails are logged as *skipped* |
 
 Generate random values with `openssl rand -hex 32`.
@@ -78,7 +83,7 @@ npm run dev
 
 1. Open `http://localhost:3000/setup`.
 2. Enter your name, email, a strong password and the `SETUP_TOKEN`.
-3. The page works only while **no Super Admin exists** (enforced in the database with a lock). Afterwards it redirects to the login page.
+3. The page works only while **no Owner exists** (enforced in the database with a lock). Afterwards it redirects to the login page.
 4. Remove `SETUP_TOKEN` from the environment.
 
 Then sign in at `/auth/login`, open **Admin → Settings → Launch checklist** and work through it (contact details, GCash account, prices, photos, staff accounts).
@@ -95,3 +100,12 @@ PGPASSWORD=postgres npm run test:db
 ```
 
 `test:db` creates a throwaway `rbd_test` database, loads a minimal stand-in for Supabase's `auth`/`storage` schemas, applies every migration and the seed, and runs the suites in `supabase/tests/`.
+
+Browser tests need Docker and a local Supabase stack. They refuse to run against any other database.
+
+```bash
+npx supabase start && npx supabase db reset   # put the printed keys in .env.local
+npx playwright install chromium
+npm run build && npm start                    # in one terminal
+npm run test:e2e                              # in another
+```

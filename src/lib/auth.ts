@@ -78,8 +78,8 @@ export async function actionUser(permission?: PermissionKey): Promise<SessionUse
 }
 
 export const ROLE_LABEL: Record<AppRole, string> = {
-  super_admin: "Super Admin",
-  manager: "Manager",
+  super_admin: "Owner",
+  manager: "Admin",
   receptionist: "Receptionist",
   cashier: "Cashier",
   staff: "Staff",

@@ -75,7 +75,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
                     <p className="text-ink">{r.summary}</p>
                     {r.details && Object.keys(r.details).length ? (
                       <details className="mt-1">
-                        <summary className="cursor-pointer text-royal">Show changes</summary>
+                        <summary className="cursor-pointer text-palm">Show changes</summary>
                         <pre className="mt-1 max-h-48 overflow-auto rounded-lg bg-mist p-2 text-[11px] leading-snug">{JSON.stringify(r.details, null, 2)}</pre>
                       </details>
                     ) : null}

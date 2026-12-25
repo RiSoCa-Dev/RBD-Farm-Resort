@@ -35,7 +35,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader
         title="Bookings"
-        description="Search, filter and manage every reservation."
+        description="Search, filter and manage every booking."
         actions={
           <>
             <Button asChild variant="outline">
@@ -43,7 +43,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             </Button>
             {user.permissions.has("bookings.manage") ? (
               <Button asChild variant="book">
-                <Link href="/admin/bookings/new"><CalendarPlus /> New reservation</Link>
+                <Link href="/admin/bookings/new"><CalendarPlus /> New booking</Link>
               </Button>
             ) : null}
           </>
@@ -68,8 +68,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               <option key={k} value={k}>{v.label}</option>
             ))}
           </Select>
-          <Select name="pool" defaultValue={filters.pool ?? ""} aria-label="Pool">
-            <option value="">All pools</option>
+          <Select name="pool" defaultValue={filters.pool ?? ""} aria-label="Facility">
+            <option value="">All facilities</option>
             {pools.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
@@ -87,8 +87,8 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
             <thead>
               <tr>
                 <Th>Reference</Th>
-                <Th>Customer</Th>
-                <Th>Pool & period</Th>
+                <Th>Guest</Th>
+                <Th>Facility</Th>
                 <Th>Date</Th>
                 <Th className="text-right">Total</Th>
                 <Th className="text-right">Balance</Th>
@@ -100,20 +100,20 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
               {rows.map((b) => (
                 <Tr key={b.id}>
                   <Td>
-                    <Link href={`/admin/bookings/${b.id}`} className="font-mono text-xs font-semibold text-royal hover:underline">{b.reference}</Link>
+                    <Link href={`/admin/bookings/${b.id}`} className="whitespace-nowrap font-mono text-xs font-semibold text-palm hover:underline">{b.reference}</Link>
                     {b.cancellation_requested_at && ["pending", "awaiting_payment", "payment_verification", "confirmed"].includes(b.status) ? (
                       <span className="mt-1 block text-[11px] font-semibold text-danger">Cancellation requested</span>
                     ) : null}
                   </Td>
                   <Td>
-                    <p className="font-medium text-navy">{b.customers?.full_name}</p>
+                    <p className="font-medium text-forest">{b.contact_name ?? b.customers?.full_name}</p>
                     <p className="text-xs text-slate">{b.customers?.mobile}</p>
                   </Td>
                   <Td>
-                    <p className="text-navy">{b.pools?.name}</p>
-                    <p className="text-xs text-slate">{b.booking_periods?.name}</p>
+                    <p className="text-forest">{b.pools?.name}</p>
+                    <p className="text-xs text-slate">{b.schedule_label ?? b.booking_periods?.name}, {b.guests} {b.guests === 1 ? "guest" : "guests"}</p>
                   </Td>
-                  <Td className="whitespace-nowrap">{formatDate(b.booking_date)}</Td>
+                  <Td className="whitespace-nowrap">{formatDate(b.booking_date)}{b.end_date && b.end_date > b.booking_date ? <span className="block text-xs text-slate">to {formatDate(b.end_date)}</span> : null}</Td>
                   <Td className="text-right tabular-nums">{peso(b.total_amount)}</Td>
                   <Td className="text-right tabular-nums">{b.balance ? peso(b.balance.balance_due) : "—"}</Td>
                   <Td>{b.balance ? <PaymentStateBadge state={b.balance.payment_state} /> : null}</Td>

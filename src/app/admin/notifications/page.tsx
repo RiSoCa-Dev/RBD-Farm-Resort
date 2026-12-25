@@ -45,10 +45,10 @@ export default async function NotificationsPage() {
             {list.map((n) => {
               const isRead = read.has(n.id);
               return (
-                <li key={n.id} className={cn("flex items-start gap-3 px-5 py-4", !isRead && "bg-pale/60")}>
+                <li key={n.id} className={cn("flex items-start gap-3 px-5 py-4", !isRead && "bg-ivory/60")}>
                   <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", isRead ? "bg-line" : "bg-gold")} aria-hidden="true" />
                   <div className="flex-1">
-                    <p className="font-semibold text-navy">{n.link ? <Link href={n.link} className="hover:text-royal hover:underline">{n.title}</Link> : n.title}</p>
+                    <p className="font-semibold text-forest">{n.link ? <Link href={n.link} className="hover:text-palm hover:underline">{n.title}</Link> : n.title}</p>
                     {n.body ? <p className="text-sm text-slate">{n.body}</p> : null}
                     <p className="mt-1 text-xs text-slate">{formatDateTime(n.created_at)}</p>
                   </div>

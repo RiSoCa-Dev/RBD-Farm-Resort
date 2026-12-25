@@ -1,46 +1,46 @@
 import { cn } from "@/lib/utils";
+import { Reveal } from "@/components/public/reveal";
 
 export function Section({
   id,
-  eyebrow,
   title,
   description,
+  action,
   children,
   className,
-  tone = "white",
+  tone = "paper",
 }: {
   id?: string;
-  eyebrow?: string;
   title: React.ReactNode;
   description?: React.ReactNode;
+  action?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
-  tone?: "white" | "pale";
+  tone?: "paper" | "ivory" | "forest";
 }) {
+  const dark = tone === "forest";
   return (
-    <section id={id} className={cn("py-16 sm:py-24", tone === "pale" && "bg-pale", className)}>
+    <section id={id} className={cn("py-16 sm:py-24 lg:py-28", tone === "ivory" && "bg-ivory", dark && "bg-forest text-ivory", className)}>
       <div className="container-page">
-        <div className="mx-auto max-w-2xl text-center">
-          {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-          <h2 className="mt-3 text-3xl font-semibold text-navy sm:text-4xl">{title}</h2>
-          {description ? <p className="mt-4 text-base leading-relaxed text-slate">{description}</p> : null}
-        </div>
-        {children ? <div className="mt-12">{children}</div> : null}
+        <Reveal className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+          <div className="max-w-2xl">
+            <h2 className={cn("text-[2rem] leading-[1.12] sm:text-5xl", dark ? "text-ivory" : "text-forest")}>{title}</h2>
+            {description ? <p className={cn("mt-4 max-w-xl text-lg leading-relaxed", dark ? "text-ivory/75" : "text-slate")}>{description}</p> : null}
+          </div>
+          {action}
+        </Reveal>
+        {children ? <div className="mt-9 sm:mt-12">{children}</div> : null}
       </div>
     </section>
   );
 }
 
-export function PageHero({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
+export function PageHero({ title, description, children }: { title: string; description?: string; children?: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-pale to-white py-16 sm:py-20">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-sun/25 blur-3xl" aria-hidden="true" />
-      <div className="pointer-events-none absolute -left-24 top-10 size-72 rounded-full bg-sky/20 blur-3xl" aria-hidden="true" />
-      <div className="container-page relative text-center">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1 className="mt-3 text-4xl font-semibold text-navy sm:text-5xl">{title}</h1>
-        {description ? <p className="mx-auto mt-4 max-w-2xl text-lg text-slate">{description}</p> : null}
-      </div>
+    <section className="container-page pb-8 pt-10 sm:pb-10 sm:pt-16">
+      <h1 className="max-w-3xl text-[2.5rem] leading-[1.08] text-forest sm:text-6xl">{title}</h1>
+      {description ? <p className="mt-4 max-w-xl text-lg leading-relaxed text-slate">{description}</p> : null}
+      {children}
     </section>
   );
 }

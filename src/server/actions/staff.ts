@@ -58,7 +58,7 @@ export async function inviteStaffUser(_prev: ActionState, form: FormData): Promi
   const parsed = staffUserSchema.safeParse({ fullName: str(form, "fullName"), email: str(form, "email"), roles: form.getAll("roles").map(String) });
   if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
   const u = parsed.data;
-  if (u.roles.includes("super_admin") && !actor.roles.includes("super_admin")) return { ok: false, message: "Only a Super Admin can create another Super Admin." };
+  if (u.roles.includes("super_admin") && !actor.roles.includes("super_admin")) return { ok: false, message: "Only an Owner can create another Owner." };
   const tempPassword = str(form, "password");
   if (tempPassword) {
     const pw = passwordSchema.safeParse(tempPassword);

@@ -17,12 +17,12 @@ export function Pagination({ page, pageSize, count, params }: { page: number; pa
       </p>
       <div className="flex gap-1">
         {page > 1 ? (
-          <Link href={href(page - 1)} className="grid size-8 place-items-center rounded-full border border-line hover:border-royal" aria-label="Previous page">
+          <Link href={href(page - 1)} className="grid size-8 place-items-center rounded-full border border-line hover:border-palm" aria-label="Previous page">
             <ChevronLeft className="size-4" />
           </Link>
         ) : null}
         {page < pages ? (
-          <Link href={href(page + 1)} className="grid size-8 place-items-center rounded-full border border-line hover:border-royal" aria-label="Next page">
+          <Link href={href(page + 1)} className="grid size-8 place-items-center rounded-full border border-line hover:border-palm" aria-label="Next page">
             <ChevronRight className="size-4" />
           </Link>
         ) : null}

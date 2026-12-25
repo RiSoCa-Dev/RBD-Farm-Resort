@@ -4,6 +4,12 @@ import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/env";
 
+export interface PayAccount {
+  account_name: string;
+  account_number: string;
+  qr_image_url: string | null;
+}
+
 export interface PublicSettings {
   name: string;
   tagline: string;
@@ -17,19 +23,23 @@ export interface PublicSettings {
   footerText: string;
   heroHeading: string;
   heroDescription: string;
-  heroImageUrl: string;
   bookingInfo: string;
   terms: string;
   cancellationPolicy: string;
-  bookingMode: "whole_day" | "time_slot" | "both";
-  reservationFee: number;
+  depositPercent: number;
   feeRefundable: boolean;
   holdHours: number;
+  cashHoldHours: number;
   minNoticeHours: number;
   maxAdvanceDays: number;
   paymentMethods: string[];
   allowFullPayment: boolean;
-  gcash: { account_name: string; account_number: string; qr_image_url: string | null };
+  gcash: PayAccount;
+  maya: PayAccount;
+  bank: PayAccount & { bank_name: string };
+  paymentNote: string;
+  provisionalRates: boolean;
+  mapCoordinates: { lat: number | null; lng: number | null };
   allowCustomerCancellation: boolean;
   cancellationCutoffHours: number;
   timezone: string;
@@ -37,8 +47,8 @@ export interface PublicSettings {
 }
 
 export const DEFAULT_SETTINGS: PublicSettings = {
-  name: "RBD Farms Resort & Leisure",
-  tagline: "Private pools, open skies, and time together.",
+  name: "RBD Farm and Resort",
+  tagline: "Relax. Breathe. Discover.",
   logoUrl: null,
   address: "",
   mapUrl: "",
@@ -47,21 +57,25 @@ export const DEFAULT_SETTINGS: PublicSettings = {
   social: { facebook: "", instagram: "", tiktok: "" },
   operatingHours: "",
   footerText: "",
-  heroHeading: "Your Perfect Getaway Awaits",
-  heroDescription: "Reserve a private pool for your family day, birthday or barkada weekend.",
-  heroImageUrl: "/images/hero.svg",
+  heroHeading: "Your escape into nature.",
+  heroDescription: "Swim. Relax. Celebrate. Create memories.",
   bookingInfo: "",
   terms: "",
   cancellationPolicy: "",
-  bookingMode: "whole_day",
-  reservationFee: 1000,
+  depositPercent: 30,
   feeRefundable: false,
   holdHours: 24,
+  cashHoldHours: 24,
   minNoticeHours: 2,
   maxAdvanceDays: 180,
   paymentMethods: ["gcash", "cash"],
   allowFullPayment: true,
   gcash: { account_name: "", account_number: "", qr_image_url: null },
+  maya: { account_name: "", account_number: "", qr_image_url: null },
+  bank: { bank_name: "", account_name: "", account_number: "", qr_image_url: null },
+  paymentNote: "",
+  provisionalRates: true,
+  mapCoordinates: { lat: null, lng: null },
   allowCustomerCancellation: true,
   cancellationCutoffHours: 48,
   timezone: "Asia/Manila",
@@ -81,19 +95,23 @@ const MAP: Record<string, keyof PublicSettings> = {
   "resort.footer_text": "footerText",
   "hero.heading": "heroHeading",
   "hero.description": "heroDescription",
-  "hero.image_url": "heroImageUrl",
   "booking.info": "bookingInfo",
   "booking.terms": "terms",
   "booking.cancellation_policy": "cancellationPolicy",
-  "booking.mode": "bookingMode",
-  "booking.reservation_fee": "reservationFee",
+  "booking.deposit_percent": "depositPercent",
   "booking.fee_refundable": "feeRefundable",
   "booking.hold_hours": "holdHours",
+  "booking.cash_hold_hours": "cashHoldHours",
   "booking.min_notice_hours": "minNoticeHours",
   "booking.max_advance_days": "maxAdvanceDays",
   "booking.payment_methods": "paymentMethods",
   "booking.allow_full_payment": "allowFullPayment",
   "booking.gcash": "gcash",
+  "booking.maya": "maya",
+  "booking.bank": "bank",
+  "booking.payment_note": "paymentNote",
+  "pricing.provisional": "provisionalRates",
+  "resort.map_coordinates": "mapCoordinates",
   "booking.allow_customer_cancellation": "allowCustomerCancellation",
   "booking.cancellation_cutoff_hours": "cancellationCutoffHours",
   "system.timezone": "timezone",
@@ -124,6 +142,17 @@ export const getPublicSettings = cache(async (): Promise<PublicSettings> => {
   return settings;
 });
 
-export function gcashReady(s: PublicSettings): boolean {
-  return Boolean(s.gcash?.account_name && s.gcash?.account_number);
+const accountReady = (a: PayAccount | undefined) => Boolean(a?.account_name && a?.account_number);
+
+export type OnlineMethod = "gcash" | "maya" | "bank_transfer";
+
+/** The receiving account shown for an online method, or null when it isn't set up. */
+export function payAccount(s: PublicSettings, method: OnlineMethod): (PayAccount & { bank_name?: string }) | null {
+  const account = method === "gcash" ? s.gcash : method === "maya" ? s.maya : s.bank;
+  return accountReady(account) ? account : null;
+}
+
+/** Payment methods a guest can really use: enabled in Settings and, for transfers, with an account to send to. */
+export function availableMethods(s: PublicSettings): ("gcash" | "maya" | "bank_transfer" | "cash")[] {
+  return (["gcash", "maya", "bank_transfer", "cash"] as const).filter((m) => s.paymentMethods.includes(m) && (m === "cash" || payAccount(s, m)));
 }

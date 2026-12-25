@@ -2,10 +2,10 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink placeholder:text-slate/70 shadow-[inset_0_1px_1px_rgb(0_0_0/0.02)] transition focus:border-royal focus:outline-none focus:ring-4 focus:ring-sky/20 disabled:bg-mist disabled:text-slate aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/10";
+  "w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink sm:text-sm placeholder:text-slate/70 shadow-[inset_0_1px_1px_rgb(0_0_0/0.02)] transition focus:border-palm focus:outline-none focus:ring-4 focus:ring-aqua/20 disabled:bg-mist disabled:text-slate aria-[invalid=true]:border-danger aria-[invalid=true]:ring-danger/10";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(control, "h-11", className)} {...props} />;
+  return <input className={cn(control, "h-12 sm:h-11 file:mr-3 file:h-8 file:rounded-full file:border-0 file:bg-ivory file:px-3.5 file:text-sm file:font-medium file:text-forest", props.type === "file" && "px-2 py-1.5", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
@@ -17,7 +17,7 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
     <select
       className={cn(
         control,
-        "h-11 appearance-none bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23718096' stroke-width='2'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E\")] bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9",
+        "select-chevron h-12 appearance-none pr-9 sm:h-11",
         className,
       )}
       {...props}
@@ -28,7 +28,7 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
 }
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn("mb-1.5 block text-sm font-medium text-navy", className)} {...props} />;
+  return <label className={cn("mb-1.5 block text-sm font-medium text-forest", className)} {...props} />;
 }
 
 export function Field({
@@ -62,7 +62,7 @@ export function Field({
 }
 
 export function Checkbox({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input type="checkbox" className={cn("size-4 rounded border-line accent-royal", className)} {...props} />;
+  return <input type="checkbox" className={cn("size-4 rounded border-line accent-palm", className)} {...props} />;
 }
 
 export function FormMessage({ state }: { state: { ok: boolean; message?: string } | null }) {

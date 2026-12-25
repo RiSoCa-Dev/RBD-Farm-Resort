@@ -9,7 +9,7 @@ import { requestPasswordReset } from "@/server/actions/auth";
 export default function ForgotPasswordPage() {
   return (
     <>
-      <h1 className="text-3xl font-semibold text-navy">Reset your password</h1>
+      <h1 className="text-3xl text-forest">Reset your password</h1>
       <p className="mt-2 text-sm text-slate">We&apos;ll email you a secure link to choose a new password.</p>
       <ActionForm action={requestPasswordReset} className="mt-8 space-y-4">
         {(state) => (
@@ -23,7 +23,7 @@ export default function ForgotPasswordPage() {
         )}
       </ActionForm>
       <p className="mt-6 text-center text-sm">
-        <Link href="/auth/login" className="font-medium text-royal hover:underline">Back to sign in</Link>
+        <Link href="/auth/login" className="font-medium text-palm hover:underline">Back to sign in</Link>
       </p>
     </>
   );

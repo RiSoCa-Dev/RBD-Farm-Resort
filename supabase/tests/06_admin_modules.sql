@@ -35,10 +35,10 @@ begin
   set local role authenticated;
   -- Manager can edit content settings but not booking rules
   update public.website_settings set value = '"Welcome to RBD"' where key = 'hero.heading';
-  update public.website_settings set value = '1' where key = 'booking.reservation_fee';
+  update public.website_settings set value = '1' where key = 'booking.deposit_percent';
   reset role;
   perform tests.assert((select value #>> '{}' from public.website_settings where key = 'hero.heading') = 'Welcome to RBD', 'manager can edit content');
-  perform tests.assert((select (value #>> '{}')::numeric from public.website_settings where key = 'booking.reservation_fee') = 1000, 'manager cannot change the reservation fee');
+  perform tests.assert((select (value #>> '{}')::numeric from public.website_settings where key = 'booking.deposit_percent') = 30, 'manager cannot change the reservation fee');
 
   -- Manager can void with a reason; voided rows are frozen and leave totals
   perform tests.claims('manager@test.local');
@@ -68,10 +68,10 @@ begin
   perform public.log_export('bookings', 3, '{"status":"confirmed"}');
   reset role;
   perform tests.assert(
-    (select public.quote_price(tests.pool('pool-1'), '2027-01-02', tests.period('whole_day'))) = 5000,
+    (select public._unit_rate(tests.pool('pool-1'), '2027-01-02', 'base', 4500)) = 5000,
     'weekend pricing rule applies on Saturday');
   perform tests.assert(
-    (select public.quote_price(tests.pool('pool-1'), '2027-01-05', tests.period('whole_day'))) = 4500,
+    (select public._unit_rate(tests.pool('pool-1'), '2027-01-05', 'base', 4500)) = 4500,
     'base price on a weekday');
   perform tests.assert(exists (select 1 from public.audit_logs where action = 'export' and actor_id = tests.user_id('admin@test.local')), 'export is logged with actor');
   perform tests.assert(exists (select 1 from public.audit_logs where entity_type = 'pricing_rules'), 'pricing changes are audited');

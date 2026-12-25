@@ -15,13 +15,13 @@ import {
   YAxis,
 } from "recharts";
 
-const COLORS = { royal: "#2478C5", gold: "#E7AD24", sky: "#4DA3DF", navy: "#123B63", slate: "#718096", danger: "#C62828", success: "#15803D" };
+const COLORS = { royal: "#1C5945", gold: "#CBA862", sky: "#45C7CD", navy: "#123D30", slate: "#5D6B64", danger: "#C62828", success: "#15803D" };
 const peso = (v: number) => `₱${Number(v).toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
 const shortDate = (d: string) => {
   const dt = new Date(`${d.slice(0, 10)}T12:00:00+08:00`);
   return new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(dt);
 };
-const tooltipStyle = { borderRadius: 12, border: "1px solid #E2E8F0", boxShadow: "0 8px 24px -12px rgba(18,59,99,.3)", fontSize: 12 };
+const tooltipStyle = { borderRadius: 12, border: "1px solid #E2E2D6", boxShadow: "0 8px 24px -12px rgba(10,23,19,.3)", fontSize: 12 };
 
 export function MoneyAreaChart({ data, series }: { data: Record<string, number | string>[]; series: { key: string; label: string; color: keyof typeof COLORS }[] }) {
   if (!data.length) return <EmptyChart />;
@@ -37,7 +37,7 @@ export function MoneyAreaChart({ data, series }: { data: Record<string, number |
               </linearGradient>
             ))}
           </defs>
-          <CartesianGrid stroke="#EEF2F7" vertical={false} />
+          <CartesianGrid stroke="#ECECE2" vertical={false} />
           <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} minTickGap={24} />
           <YAxis tickFormatter={peso} tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} width={72} />
           <Tooltip formatter={(v) => peso(Number(v))} labelFormatter={(l) => shortDate(String(l))} contentStyle={tooltipStyle} />
@@ -57,10 +57,10 @@ export function CountBarChart({ data, series }: { data: Record<string, number | 
     <div className="h-64 w-full" role="img" aria-label={`Chart of ${series.map((s) => s.label).join(" and ")}`}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-          <CartesianGrid stroke="#EEF2F7" vertical={false} />
+          <CartesianGrid stroke="#ECECE2" vertical={false} />
           <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} minTickGap={24} />
           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} />
-          <Tooltip labelFormatter={(l) => shortDate(String(l))} contentStyle={tooltipStyle} cursor={{ fill: "#EFF6FC" }} />
+          <Tooltip labelFormatter={(l) => shortDate(String(l))} contentStyle={tooltipStyle} cursor={{ fill: "#F6F4EC" }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
           {series.map((s) => (
             <Bar key={s.key} dataKey={s.key} name={s.label} fill={COLORS[s.color]} radius={[6, 6, 0, 0]} maxBarSize={28} />
@@ -77,10 +77,10 @@ export function HorizontalMoneyBars({ data }: { data: { label: string; value: nu
     <div className="w-full" style={{ height: Math.max(160, data.length * 44) }} role="img" aria-label="Bar chart">
       <ResponsiveContainer>
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 8, bottom: 0 }}>
-          <CartesianGrid stroke="#EEF2F7" horizontal={false} />
+          <CartesianGrid stroke="#ECECE2" horizontal={false} />
           <XAxis type="number" tickFormatter={peso} tick={{ fontSize: 11, fill: COLORS.slate }} axisLine={false} tickLine={false} />
           <YAxis type="category" dataKey="label" width={130} tick={{ fontSize: 12, fill: COLORS.navy }} axisLine={false} tickLine={false} />
-          <Tooltip formatter={(v) => peso(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: "#EFF6FC" }} />
+          <Tooltip formatter={(v) => peso(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: "#F6F4EC" }} />
           <Bar dataKey="value" name="Amount" fill={COLORS.royal} radius={[0, 6, 6, 0]} maxBarSize={24} />
         </BarChart>
       </ResponsiveContainer>

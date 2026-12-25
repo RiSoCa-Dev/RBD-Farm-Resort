@@ -32,8 +32,8 @@ export function PaymentReview({ paymentId, amountLabel }: { paymentId: string; a
       <input type="hidden" name="paymentId" value={paymentId} />
       <input type="hidden" name="decision" value={decision} />
       {decision === "approve" ? (
-        <label className="flex items-start gap-3 rounded-xl border border-line bg-pale/60 p-3 text-sm text-ink">
-          <input type="checkbox" className="mt-1 size-4 accent-royal" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <label className="flex items-start gap-3 rounded-xl border border-line bg-ivory/60 p-3 text-sm text-ink">
+          <input type="checkbox" className="mt-1 size-4 accent-palm" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
           <span>
             I confirmed that <strong>{amountLabel}</strong> was actually received in the resort&apos;s GCash, bank or cash drawer, and the reference number matches.
           </span>

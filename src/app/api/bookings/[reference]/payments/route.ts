@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
-import { readGuestProof } from "@/lib/guest-access";
+import { readGuestProof, type GuestProof } from "@/lib/guest-access";
 import { rateLimit } from "@/lib/rate-limit";
-import { fieldErrors, paymentSubmissionSchema } from "@/lib/validation";
+import { REFERENCE, fieldErrors, paymentSubmissionSchema } from "@/lib/validation";
 import { MAX_PROOF_BYTES, PROOF_TYPES, UploadError, validateUpload } from "@/lib/uploads";
 import { parseDbError } from "@/lib/errors";
 
 /**
  * Customer payment submission with proof of payment.
- * 1. Proves access to the booking (private token or verified reference + email).
+ * 1. Proves access to the booking (private token or verified reference + code).
  * 2. Validates the file by content (magic bytes), type allow-list and size.
  * 3. Stores it in the PRIVATE payment-proofs bucket.
  * 4. Records a *pending* payment; only staff can verify it.
@@ -18,7 +18,7 @@ import { parseDbError } from "@/lib/errors";
 export async function POST(request: NextRequest, { params }: { params: Promise<{ reference: string }> }) {
   const { reference: rawRef } = await params;
   const reference = rawRef.toUpperCase();
-  if (!/^RBD-[A-Z0-9]{8}$/.test(reference)) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
+  if (!REFERENCE.test(reference)) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   const origin = request.headers.get("origin");
   if (origin && new URL(origin).host !== request.headers.get("host")) {
     return NextResponse.json({ error: "Invalid origin." }, { status: 403 });
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Invalid upload." }, { status: 400 });
   }
   const token = typeof form.get("token") === "string" ? String(form.get("token")) : "";
-  const proof = token ? { reference, token } : await readGuestProof(reference);
+  const proof: GuestProof | null = token ? { reference, token } : await readGuestProof(reference);
   if (!proof) return NextResponse.json({ error: "Please open your booking again to upload a payment." }, { status: 401 });
 
   // Verify access and get the booking id through the same guarded function guests use.
@@ -44,6 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     p_reference: reference,
     p_email: proof.email ?? null,
     p_token: proof.token ?? null,
+    p_code: proof.code ?? null,
   });
   if (accessError || !booking) return NextResponse.json({ error: "Booking not found." }, { status: 404 });
 

@@ -40,14 +40,18 @@ erDiagram
 | --- | --- |
 | `profiles` | One row per auth user: name, email, phone, `is_active`. Created by trigger on sign-up |
 | `user_roles` | `(user_id, role)`; roles: `super_admin`, `manager`, `receptionist`, `cashier`, `staff`. Customers have no role |
-| `permissions` | 26 permission keys, e.g. `bookings.approve`, `payments.verify`, `reports.financial` |
-| `role_permissions` | Role → permission matrix (shown in Admin → Users & Permissions) |
+| `permissions` | Permission keys, e.g. `bookings.approve`, `payments.verify`, `reports.financial` |
+| `role_permissions` | Role → permission matrix (shown in Admin → Users and roles) |
 
 ### Resort configuration
 | Table | Purpose |
 | --- | --- |
 | `website_settings` | Key/value JSON settings. `category` content/booking/system, `is_public` controls anonymous visibility |
-| `pools` | Name, slug, descriptions, capacity min/max, depth, `base_price`, publish/active/archived flags |
+| `pools` | The facilities. `kind` is public_pool, private_pool, room, event_area, fishpond or parking, with the prices and limits for that kind |
+| `price_packages`, `facility_addons` | Packages with hours and price, optional extras |
+| `operating_hours`, `special_dates` | Weekly hours, and one-day closures, hours or limits |
+| `promotions` | Automatic or coded discounts |
+| `announcements`, `testimonials`, `faqs` | Website lists |
 | `pool_images`, `amenities`, `pool_amenities`, `facilities` | Listing content |
 | `booking_periods` | Whole day / time slots (`start_time`, `end_time`; end ≤ start means it ends the next day) |
 | `pricing_rules` | Optional pool/period/weekday/date-range/holiday price overrides with priority |
@@ -60,7 +64,9 @@ erDiagram
 | Table | Purpose |
 | --- | --- |
 | `customers` | Name, mobile, email, notes, optional `user_id`. Unique on (lower(email), mobile) |
-| `bookings` | Reference `RBD-XXXXXXXX`, pool, period, date, `start_at`/`end_at`, guests, status, subtotal/discount/total, reservation fee, hold expiry, hashed access token, idempotency key, cancellation fields. **Exclusion constraint `bookings_no_overlap`**: no two active bookings for the same pool may overlap in time |
+| `bookings` | Reference `RBD-2026-000001` (older ones `RBD-XXXXXXXX`), pool, period, date, `start_at`/`end_at`, guests, status, subtotal/discount/total, reservation fee, hold expiry, hashed access token, idempotency key, cancellation fields. `selection` holds what was chosen. **Exclusion constraint**: active bookings of an exclusive facility may not overlap |
+| `booking_checkins` | QR token, check-in time and staff member |
+| `payment_events` | One row per gateway event, so repeats are ignored |
 | `booking_items` | Price lines (pool rate, discounts) |
 | `booking_status_history` | Every status change with actor and reason (append-only) |
 | `maintenance_schedules` | Maintenance / blocked time per pool |
@@ -86,15 +92,18 @@ erDiagram
 
 | Function | Who | Purpose |
 | --- | --- | --- |
-| `get_public_availability(from, to, pool)` | anyone | Day/period availability, no customer data |
-| `quote_price(pool, date, period)` | anyone | Price after pricing rules |
-| `create_booking(...)` | anyone (staff sources need `bookings.manage`) | Validates and creates a booking atomically |
-| `get_guest_booking`, `guest_request_cancellation` | anyone with reference + email or token | Guest self-service |
+| `get_facility_calendar`, `get_day_options` | anyone | Availability per day, session and start time, no guest data |
+| `quote_reservation(facility, selection)` | anyone | Full price, promotion, deposit and availability |
+| `create_reservation(...)` | anyone (staff sources need `bookings.manage`) | Validates and creates a booking atomically |
+| `get_guest_booking`, `guest_request_cancellation` | anyone with reference and code, or private link | Guest self-service |
 | `submit_customer_payment(...)` | server only | Records a pending customer payment with proof |
 | `record_payment`, `review_payment`, `create_refund` | staff with payment permissions | Money workflow |
-| `change_booking_status`, `update_booking` | staff | Workflow and edits with re-quoting |
+| `change_booking_status`, `update_reservation`, `reissue_guest_access` | staff | Workflow and edits with re-quoting |
+| `lookup_checkin` | `checkin.manage` | Finds a booking by QR token or reference |
+| `facility_snapshot` | `dashboard.view` | Today per facility |
+| `record_gateway_payment`, `claim_reminders` | server only | Gateway payments, visit reminders |
 | `schedule_maintenance`, `cancel_maintenance` | `maintenance.manage` | Blocks; conflicts need an explicit resolution |
-| `set_user_roles`, `set_user_active` | `users.manage` | Role changes (super-admin safeguards) |
+| `set_user_roles`, `set_user_active` | `users.manage` | Role changes (Owner safeguards) |
 | `financial_report`, `dashboard_summary` | `reports.financial` / `dashboard.view` | Reporting |
 | `bootstrap_first_admin` | server only | First-run setup, once |
 | `expire_stale_holds()` | system | Cancels unpaid bookings after the payment window |

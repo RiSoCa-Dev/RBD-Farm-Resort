@@ -1,40 +1,52 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { BookingPeriod, BookingStatus, PaymentKind, PaymentMethod, PaymentState, PaymentStatus, Pool } from "@/types";
+import { POOL_COLUMNS, normalizePool, type BookingCatalog } from "@/server/public-data";
+import type { BookingPeriod, BookingStatus, FacilityAddon, PaymentKind, PaymentMethod, PaymentState, PaymentStatus, Pool, PricePackage } from "@/types";
 
 /** Removes characters that have meaning in PostgREST filter strings. */
 export function sanitizeSearch(q: string | undefined): string {
   return (q ?? "").replace(/[,()%*\\:"'.]/g, " ").trim().slice(0, 80);
 }
 
+/** Every facility, including ones kept only for old bookings. */
 export async function getAllPools(): Promise<Pool[]> {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("pools")
-    .select("id, slug, name, short_description, description, capacity_min, capacity_max, depth_label, base_price, main_image_url, is_active, is_published, is_archived, sort_order")
-    .order("sort_order")
-    .order("name");
-  return ((data ?? []) as Pool[]).map((p) => ({ ...p, base_price: Number(p.base_price) }));
+  const { data } = await supabase.from("pools").select(POOL_COLUMNS).order("sort_order").order("name");
+  return ((data ?? []) as Pool[]).map(normalizePool);
 }
 
-export async function getAllPeriods(): Promise<BookingPeriod[]> {
+/** The six facilities with their packages, extras and sessions, including anything turned off. */
+export async function getStaffCatalog(): Promise<BookingCatalog> {
   const supabase = await createClient();
-  const { data } = await supabase.from("booking_periods").select("id, name, kind, start_time, end_time, is_active, sort_order").order("sort_order");
-  return (data ?? []) as BookingPeriod[];
+  const [pools, packages, addons, sessions] = await Promise.all([
+    getAllPools(),
+    supabase.from("price_packages").select("id, pool_id, name, description, duration_minutes, price, is_active, sort_order").order("sort_order"),
+    supabase.from("facility_addons").select("id, pool_id, name, description, price, is_active, sort_order").order("sort_order"),
+    supabase.from("booking_periods").select("id, pool_id, name, kind, start_time, end_time, capacity, is_active, sort_order").not("pool_id", "is", null).order("sort_order"),
+  ]);
+  return {
+    facilities: pools.filter((p) => !p.is_archived),
+    packages: ((packages.data ?? []) as PricePackage[]).map((p) => ({ ...p, price: Number(p.price) })),
+    addons: ((addons.data ?? []) as FacilityAddon[]).map((a) => ({ ...a, price: Number(a.price) })),
+    sessions: (sessions.data ?? []) as BookingPeriod[],
+  };
 }
 
 export interface BookingListRow {
   id: string;
   reference: string;
   booking_date: string;
+  end_date: string | null;
   status: BookingStatus;
   guests: number;
   total_amount: number;
   source: string;
   created_at: string;
   cancellation_requested_at: string | null;
-  customers: { id: string; full_name: string; mobile: string; email: string } | null;
+  customers: { id: string; full_name: string; mobile: string; email: string | null } | null;
   pools: { name: string } | null;
+  schedule_label: string | null;
+  contact_name: string | null;
   booking_periods: { name: string } | null;
   balance?: { net_paid: number; balance_due: number; payment_state: PaymentState };
 }
@@ -58,7 +70,7 @@ export async function listBookings(f: BookingFilters) {
   let query = supabase
     .from("bookings")
     .select(
-      "id, reference, booking_date, status, guests, total_amount, source, created_at, cancellation_requested_at, customers(id, full_name, mobile, email), pools(name), booking_periods(name)",
+      "id, reference, booking_date, end_date, status, guests, total_amount, source, created_at, cancellation_requested_at, schedule_label, contact_name, customers(id, full_name, mobile, email), pools(name), booking_periods(name)",
       { count: "exact" },
     );
 
@@ -70,7 +82,7 @@ export async function listBookings(f: BookingFilters) {
       .or(`full_name.ilike.%${q}%,mobile.ilike.%${q.replace(/\s/g, "")}%,email.ilike.%${q}%`)
       .limit(200);
     const ids = (customers ?? []).map((c) => c.id as string);
-    query = ids.length ? query.or(`reference.ilike.%${q}%,customer_id.in.(${ids.join(",")})`) : query.ilike("reference", `%${q}%`);
+    query = ids.length ? query.or(`reference.ilike.%${q}%,contact_name.ilike.%${q}%,customer_id.in.(${ids.join(",")})`) : query.or(`reference.ilike.%${q}%,contact_name.ilike.%${q}%`);
   }
   if (f.status) {
     if (f.status === "active") query = query.in("status", ["pending", "awaiting_payment", "payment_verification", "confirmed", "checked_in"]);

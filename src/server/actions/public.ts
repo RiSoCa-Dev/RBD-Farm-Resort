@@ -5,7 +5,7 @@ import { contactSchema, fieldErrors, guestLookupSchema } from "@/lib/validation"
 import { rateLimit } from "@/lib/rate-limit";
 import { createAdminClient, isAdminClientConfigured } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { readGuestProof, rememberGuestProof } from "@/lib/guest-access";
+import { readGuestProof, rememberGuestProof, type GuestProof } from "@/lib/guest-access";
 import { parseDbError } from "@/lib/errors";
 import { str, type ActionState } from "@/lib/utils";
 
@@ -40,21 +40,20 @@ export async function submitContact(_prev: ActionState, form: FormData): Promise
   return { ok: true, message: "Thanks! Your message was sent. We'll get back to you soon." };
 }
 
-/** Verifies reference + email, remembers the proof in a signed cookie, then opens the booking. */
+/** Verifies reference + verification code, remembers the proof in a signed cookie, then opens the booking. */
 export async function lookupBooking(_prev: ActionState, form: FormData): Promise<ActionState> {
-  const parsed = guestLookupSchema.safeParse({ reference: str(form, "reference"), email: str(form, "email") });
+  const parsed = guestLookupSchema.safeParse({ reference: str(form, "reference"), code: str(form, "code") });
   if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
   if (!(await rateLimit("lookup", 10, 900))) return { ok: false, message: "Too many attempts. Please wait a few minutes." };
 
+  const { reference, code } = parsed.data;
+  // Bookings made before verification codes existed are opened with the email used.
+  const proof = code.includes("@") ? { reference, email: code } : { reference, code: code.replace(/[\s-]/g, "").toUpperCase() };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("get_guest_booking", {
-    p_reference: parsed.data.reference,
-    p_email: parsed.data.email,
-    p_token: null,
-  });
-  if (error) return { ok: false, message: "We couldn't find a booking with that reference and email." };
-  await rememberGuestProof({ reference: parsed.data.reference, email: parsed.data.email });
-  redirect(`/track/${parsed.data.reference}`);
+  const { error } = await supabase.rpc("get_guest_booking", { p_reference: reference, p_email: proof.email ?? null, p_token: null, p_code: proof.code ?? null });
+  if (error) return { ok: false, message: "We couldn't find a booking with that reference and code. Check both and try again." };
+  await rememberGuestProof(proof);
+  redirect(`/my-bookings/${reference}`);
 }
 
 export async function requestCancellation(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -64,7 +63,7 @@ export async function requestCancellation(_prev: ActionState, form: FormData): P
   if (reason.length < 3) return { ok: false, message: "Please tell us why you're cancelling.", errors: { reason: "Required." } };
   if (!(await rateLimit("cancel", 5, 900))) return { ok: false, message: "Too many attempts. Please wait a few minutes." };
 
-  const proof = token ? { reference, token } : await readGuestProof(reference);
+  const proof: GuestProof | null = token ? { reference, token } : await readGuestProof(reference);
   if (!proof) return { ok: false, message: "Please look up your booking again to continue." };
 
   const supabase = await createClient();
@@ -73,9 +72,10 @@ export async function requestCancellation(_prev: ActionState, form: FormData): P
     p_email: proof.email ?? null,
     p_token: proof.token ?? null,
     p_reason: reason,
+    p_code: proof.code ?? null,
   });
   if (error) return { ok: false, message: parseDbError(error).message };
-  revalidatePath(`/track/${reference}`);
+  revalidatePath(`/my-bookings/${reference}`);
   const result = (data as { result: string }).result;
   return {
     ok: true,

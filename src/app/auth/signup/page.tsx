@@ -9,8 +9,8 @@ import { signUp } from "@/server/actions/auth";
 export default function SignupPage() {
   return (
     <>
-      <h1 className="text-3xl font-semibold text-navy">Create your account</h1>
-      <p className="mt-2 text-sm text-slate">Keep all your RBD Farms bookings in one place.</p>
+      <h1 className="text-3xl text-forest">Create your account</h1>
+      <p className="mt-2 text-sm text-slate">Keep all your RBD Farm and Resort bookings in one place.</p>
       <ActionForm action={signUp} className="mt-8 space-y-4" resetOnSuccess>
         {(state) => (
           <>
@@ -25,7 +25,7 @@ export default function SignupPage() {
         )}
       </ActionForm>
       <p className="mt-6 text-center text-sm text-slate">
-        Already registered? <Link href="/auth/login" className="font-medium text-royal hover:underline">Sign in</Link>
+        Already registered? <Link href="/auth/login" className="font-medium text-palm hover:underline">Sign in</Link>
       </p>
     </>
   );

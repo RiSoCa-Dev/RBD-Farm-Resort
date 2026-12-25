@@ -18,11 +18,11 @@ export function MaintenanceDialog({ pools, defaultPool, defaultDate }: { pools: 
         if (!o) setConflict(false);
       }}
       wide
-      title="Block a pool or schedule maintenance"
-      description="Blocked periods can't be booked. If confirmed or pending bookings overlap, you'll be asked how they will be handled."
+      title="Block dates or schedule maintenance"
+      description="Guests can't book blocked times. If a booking overlaps, you'll be asked how to handle it."
       trigger={
         <Button variant="outline">
-          <Wrench /> Block / maintenance
+          <Wrench /> Block dates
         </Button>
       }
     >
@@ -35,7 +35,7 @@ export function MaintenanceDialog({ pools, defaultPool, defaultDate }: { pools: 
         onSuccess={() => setOpen(false)}
         className="grid gap-4 sm:grid-cols-2"
       >
-        <SelectField name="poolId" label="Pool" defaultValue={defaultPool ?? pools[0]?.id}>
+        <SelectField name="poolId" label="Facility" defaultValue={defaultPool ?? pools[0]?.id}>
           {pools.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
@@ -60,7 +60,7 @@ export function MaintenanceDialog({ pools, defaultPool, defaultDate }: { pools: 
         ) : null}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-          <SubmitButton pendingText="Saving…">{conflict ? "Schedule with resolution" : "Schedule"}</SubmitButton>
+          <SubmitButton pendingText="Saving">{conflict ? "Schedule with resolution" : "Schedule"}</SubmitButton>
         </div>
       </ActionForm>
     </Dialog>
@@ -71,7 +71,7 @@ export function CancelMaintenanceButton({ id }: { id: string }) {
   return (
     <ActionForm action={cancelMaintenance} showMessage={false}>
       <input type="hidden" name="id" value={id} />
-      <SubmitButton variant="ghost" size="sm" aria-label="Remove block" pendingText="…">
+      <SubmitButton variant="ghost" size="sm" aria-label="Remove block" pendingText="Removing">
         <X /> Remove
       </SubmitButton>
     </ActionForm>

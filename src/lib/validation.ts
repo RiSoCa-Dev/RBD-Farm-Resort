@@ -33,48 +33,73 @@ export const pesoAmount = (opts: { min?: number; allowZero?: boolean } = {}) =>
       return centavosToDecimal(c);
     });
 
+const optionalEmail = z.union([z.literal("").transform(() => null), email]).nullable().default(null);
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a start time.");
+const count = (max: number) => z.coerce.number().int("Use a whole number.").min(0).max(max);
+
+/** The guest's choices. Prices are deliberately absent: the database calculates every total. */
+export const selectionSchema = z
+  .object({
+    date: isoDate,
+    end_date: isoDate.optional(),
+    period_id: uuid.optional(),
+    package_id: uuid.optional(),
+    start_time: clock.optional(),
+    extra_hours: count(16).optional(),
+    adults: z.coerce.number().int().min(1, "At least one adult is needed.").max(500),
+    children: count(500).optional(),
+    toddlers: count(100).optional(),
+    addon_ids: z.array(uuid).max(20).optional(),
+    promo_code: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{3,20}$/, "That promo code doesn't look right.").optional(),
+  })
+  .strip();
+
+export const PAYMENT_METHODS = ["gcash", "maya", "bank_transfer", "cash"] as const;
+
 export const bookingRequestSchema = z.object({
-  poolId: uuid,
-  periodId: uuid,
-  date: isoDate,
-  guests: z.coerce.number().int("Guests must be a whole number.").min(1, "At least 1 guest.").max(500),
+  facilityId: uuid,
+  selection: selectionSchema,
   fullName: name,
   mobile,
-  email,
+  email: optionalEmail,
+  eventType: z.string().trim().max(80).default(""),
+  setupRequirements: z.string().trim().max(1000, "Please keep this under 1000 characters.").default(""),
   specialRequests: z.string().trim().max(1000, "Please keep requests under 1000 characters.").default(""),
-  paymentMethod: z.enum(["gcash", "cash"], { message: "Choose a payment method." }),
+  paymentMethod: z.enum(PAYMENT_METHODS, { message: "Choose a payment method." }),
   idempotencyKey: uuid,
-  acceptTerms: z.literal(true, { message: "Please accept the reservation terms." }),
+  acceptTerms: z.literal(true, { message: "Please accept the booking terms." }),
 });
 export type BookingRequest = z.infer<typeof bookingRequestSchema>;
 
 export const staffBookingSchema = z.object({
-  poolId: uuid,
-  periodId: uuid,
-  date: isoDate,
-  guests: z.coerce.number().int().min(1).max(500),
+  facilityId: uuid,
+  selection: selectionSchema,
   fullName: name,
   mobile,
-  email,
+  email: optionalEmail,
+  eventType: z.string().trim().max(80).default(""),
+  setupRequirements: z.string().trim().max(1000).default(""),
   specialRequests: z.string().trim().max(1000).default(""),
   internalNotes: z.string().trim().max(4000).default(""),
   source: z.enum(["walk_in", "phone", "admin"]),
-  paymentMethod: z.enum(["gcash", "cash", "bank_transfer", "other"]),
+  paymentMethod: z.enum(["gcash", "maya", "cash", "bank_transfer", "other"]),
 });
 
+export const REFERENCE = /^RBD-(\d{4}-\d{6}|[A-Z0-9]{8})$/;
+
+/** Reference plus the verification code. Bookings made before codes existed can use the email instead. */
 export const guestLookupSchema = z.object({
-  reference: z
+  reference: z.string().trim().toUpperCase().regex(REFERENCE, "Booking references look like RBD-2026-000001."),
+  code: z
     .string()
     .trim()
-    .toUpperCase()
-    .regex(/^RBD-[A-Z0-9]{8}$/, "Booking references look like RBD-AB12CD34."),
-  email,
+    .refine((v) => /^[0-9A-Fa-f]{10}$/.test(v.replace(/[\s-]/g, "")) || z.email().safeParse(v).success, "Enter the 10-character verification code from your confirmation."),
 });
 
 export const paymentSubmissionSchema = z.object({
   amount: pesoAmount(),
   kind: z.enum(["reservation_fee", "partial", "full", "balance"]),
-  method: z.enum(["gcash", "bank_transfer"]),
+  method: z.enum(["gcash", "maya", "bank_transfer"]),
   externalReference: z.string().trim().min(4, "Enter the transaction reference number.").max(80),
 });
 
@@ -82,7 +107,7 @@ export const staffPaymentSchema = z.object({
   bookingId: uuid,
   amount: pesoAmount(),
   kind: z.enum(["reservation_fee", "partial", "full", "balance"]),
-  method: z.enum(["gcash", "cash", "bank_transfer", "other"]),
+  method: z.enum(["gcash", "maya", "cash", "bank_transfer", "other"]),
   externalReference: z.string().trim().max(80).default(""),
   notes: z.string().trim().max(1000).default(""),
 });
@@ -91,7 +116,7 @@ export const refundSchema = z.object({
   bookingId: uuid,
   paymentId: z.union([uuid, z.literal("")]).default(""),
   amount: pesoAmount(),
-  method: z.enum(["gcash", "cash", "bank_transfer", "other"]),
+  method: z.enum(["gcash", "maya", "cash", "bank_transfer", "other"]),
   externalReference: z.string().trim().max(80).default(""),
   reason: z.string().trim().min(3, "Give a reason for the refund.").max(1000),
 });
@@ -106,20 +131,30 @@ export const expenseSchema = z.object({
   description: z.string().trim().max(2000).default(""),
 });
 
-export const poolSchema = z
+const optionalPeso = z.union([z.literal("").transform(() => null), pesoAmount({ allowZero: true })]);
+const optionalInt = (min: number, max: number) => z.union([z.literal("").transform(() => null), z.coerce.number().int().min(min).max(max)]);
+
+export const facilitySchema = z
   .object({
     name: z.string().trim().min(2).max(80),
-    slug: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z0-9-]{2,60}$/, "Use lowercase letters, numbers and dashes."),
     shortDescription: z.string().trim().max(240).default(""),
     description: z.string().trim().max(4000).default(""),
+    highlights: z.string().transform((v) => v.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 8)),
     capacityMin: z.coerce.number().int().min(1),
     capacityMax: z.coerce.number().int().min(1).max(500),
     depthLabel: z.string().trim().max(40).default(""),
     basePrice: pesoAmount({ allowZero: true }),
+    childPrice: optionalPeso,
+    freeChildAge: z.coerce.number().int().min(0).max(17),
+    includedGuests: optionalInt(1, 500),
+    extraGuestPrice: pesoAmount({ allowZero: true }),
+    extraHourPrice: pesoAmount({ allowZero: true }),
+    maxExtraHours: z.coerce.number().int().min(0).max(16),
+    slotInterval: z.coerce.number().refine((v) => [15, 30, 60, 120].includes(v), "Choose an interval."),
+    checkIn: clock,
+    checkOut: clock,
+    maxNights: z.coerce.number().int().min(1).max(60),
+    depositPercent: z.union([z.literal("").transform(() => null), z.coerce.number().min(0).max(100)]),
     sortOrder: z.coerce.number().int().min(0).max(999).default(0),
     isActive: z.boolean(),
     isPublished: z.boolean(),

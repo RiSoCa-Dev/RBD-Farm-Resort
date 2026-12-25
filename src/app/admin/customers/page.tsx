@@ -104,7 +104,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 return (
                   <Tr key={c.id}>
                     <Td>
-                      <Link href={`/admin/customers/${c.id}`} className="font-semibold text-navy hover:text-royal hover:underline">{c.full_name}</Link>
+                      <Link href={`/admin/customers/${c.id}`} className="font-semibold text-forest hover:text-palm hover:underline">{c.full_name}</Link>
                       <div className="mt-1 flex gap-1">
                         {s && s.bookings > 1 ? <Badge tone="gold"><Repeat className="size-3" /> Repeat</Badge> : null}
                         {c.user_id ? <Badge tone="sky">Account</Badge> : null}

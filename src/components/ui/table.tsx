@@ -23,5 +23,5 @@ export function Td({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
 }
 
 export function Tr({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("transition-colors hover:bg-pale/60", className)} {...props} />;
+  return <tr className={cn("transition-colors hover:bg-ivory/60", className)} {...props} />;
 }

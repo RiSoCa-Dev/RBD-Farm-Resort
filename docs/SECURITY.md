@@ -3,9 +3,9 @@
 ## Authentication & accounts
 
 - Supabase Auth with email + password; sessions refreshed in `src/proxy.ts`; `/admin` and `/account` require sign-in.
-- **No default or shared credentials.** The first Super Admin is created once through `/setup`, protected by a server-side `SETUP_TOKEN` (≥ 24 chars, timing-safe comparison) and a database advisory lock; `bootstrap_first_admin` refuses once any Super Admin exists.
+- **No default or shared credentials.** The first Owner is created once through `/setup`, protected by a server-side `SETUP_TOKEN` (≥ 24 chars, timing-safe comparison) and a database advisory lock; `bootstrap_first_admin` refuses once any Owner exists.
 - Staff accounts are created by a user with `users.manage` (invitation email or a temporary password that must meet the password policy). Deactivated accounts lose all staff permissions immediately (`has_permission`/`is_staff` require `is_active`).
-- At least one active Super Admin is always required; users cannot deactivate themselves or remove their own Super Admin role; only Super Admins can grant or remove Super Admin.
+- At least one active Owner is always required; users cannot deactivate themselves or remove their own Owner role; only Owners can grant or remove it.
 - Login redirects only to same-site paths (`safeNext`).
 
 ## Authorization (defence in depth)
@@ -29,7 +29,7 @@
 ## Customer & guest privacy
 
 - Public availability never returns customer data.
-- Guests access a booking with reference + email, or a private 48-hex token (stored as SHA-256 only). After lookup, access is remembered in an **HMAC-signed, httpOnly, SameSite=Lax** cookie for 2 hours, so emails and tokens are not kept in URLs.
+- Guests open a booking with its reference and a 10-character code, or a private 48-character link. Only hashes of both are stored. Bookings made before codes existed use reference and email. After lookup, access is remembered in an **HMAC-signed, httpOnly, SameSite=Lax** cookie for 2 hours, so emails and tokens are not kept in URLs.
 - Lookups and submissions are rate-limited per hashed IP.
 
 ## Files
@@ -50,6 +50,9 @@
 - Server Actions have Next.js origin checks; the payment upload route also checks `Origin`.
 - CSV exports neutralise spreadsheet formulas (`=`, `+`, `-`, `@`) and are logged with the actor.
 - Database error messages are mapped to friendly text; internal details are not shown to users.
+- The QR code holds a separate random token that works only for signed-in staff with `checkin.manage`. It never opens the booking for anyone else.
+- The reminder job and the payment webhook need a secret or a valid signature, and are off without one.
+- The service worker never stores booking, account, admin or API responses.
 - Search inputs are sanitised before being used in PostgREST filters; IDs are validated as UUIDs; all form input is validated with zod on the server.
 
 ## Honest notifications
@@ -63,5 +66,5 @@ Contact the resort's system administrator. Do not test against the production si
 ## Known limitations / recommendations
 
 - Add a Content-Security-Policy once the final image/analytics hosts are known.
-- Consider enabling Supabase MFA for Super Admin accounts and leaked-password protection in Supabase Auth.
+- Consider enabling Supabase MFA for Owner accounts and leaked-password protection in Supabase Auth.
 - Rate limits are per server instance window stored in Postgres; add a WAF/edge rate limit (e.g. Vercel Firewall) for high traffic.

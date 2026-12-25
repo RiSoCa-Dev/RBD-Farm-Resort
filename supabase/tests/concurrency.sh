@@ -12,9 +12,9 @@ for i in $(seq 1 "$N"); do
     psql -X -q -At -d "$DB" -v ON_ERROR_STOP=1 >"$TMP/$i.out" 2>&1 <<SQL
 select set_config('request.jwt.claims', '{"role":"anon"}', false);
 set role anon;
-select public.create_booking(
+select tests.create_booking(
   (select id from public.pools where slug = 'pool-2'), $DATE_EXPR,
-  (select id from public.booking_periods where kind = 'whole_day' limit 1),
+  'Whole Day',
   10, 'Racer Number $i', '0917000$(printf '%04d' "$i")', 'racer$i@example.com') ->> 'reference';
 SQL
   ) &

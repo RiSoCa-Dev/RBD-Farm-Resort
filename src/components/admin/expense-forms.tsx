@@ -5,16 +5,8 @@ import { saveCategory, saveExpense, voidExpense } from "@/server/actions/expense
 import { ActionForm, SubmitButton } from "@/components/ui/action-form";
 import { SelectField, TextAreaField, TextField } from "@/components/ui/fields";
 import { Button } from "@/components/ui/button";
+import { EXPENSE_METHODS } from "@/lib/staff-options";
 import { Dialog } from "@/components/ui/dialog";
-
-export const EXPENSE_METHODS: Record<string, string> = {
-  cash: "Cash",
-  gcash: "GCash",
-  bank_transfer: "Bank transfer",
-  check: "Check",
-  card: "Card",
-  other: "Other",
-};
 
 export interface ExpenseFormValue {
   id: string;

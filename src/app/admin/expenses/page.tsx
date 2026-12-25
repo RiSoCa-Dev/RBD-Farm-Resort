@@ -8,12 +8,13 @@ import { PageHeader } from "@/components/admin/page-header";
 import { Pagination } from "@/components/admin/pagination";
 import { RangeFilter } from "@/components/admin/range-filter";
 import { HorizontalMoneyBars } from "@/components/admin/charts";
-import { CategoryDialog, EXPENSE_METHODS, ExpenseDialog, VoidExpenseDialog, type ExpenseFormValue } from "@/components/admin/expense-forms";
+import { CategoryDialog, ExpenseDialog, VoidExpenseDialog, type ExpenseFormValue } from "@/components/admin/expense-forms";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, CardBody, CardHeader, EmptyState, Stat } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { formatDate, peso } from "@/lib/format";
+import { EXPENSE_METHODS } from "@/lib/staff-options";
 import { firstParam } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Expenses" };
@@ -137,7 +138,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             ))}
           </Select>
           <label className="flex items-center gap-2 text-sm text-slate">
-            <input type="checkbox" name="voided" value="1" defaultChecked={showVoided} className="size-4 accent-royal" /> Show voided
+            <input type="checkbox" name="voided" value="1" defaultChecked={showVoided} className="size-4 accent-palm" /> Show voided
           </label>
           <Button type="submit" variant="primary"><Search /> Filter</Button>
         </form>
@@ -161,7 +162,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <Tr key={e.id} className={e.status === "voided" ? "opacity-60" : undefined}>
                   <Td className="text-xs">{formatDate(e.expense_date)}</Td>
                   <Td>
-                    <p className={e.status === "voided" ? "font-semibold line-through" : "font-semibold text-navy"}>{e.title}</p>
+                    <p className={e.status === "voided" ? "font-semibold line-through" : "font-semibold text-forest"}>{e.title}</p>
                     <p className="text-xs text-slate">{[e.vendor, e.recorder?.full_name ? `by ${e.recorder.full_name}` : ""].filter(Boolean).join(" · ")}</p>
                     {e.status === "voided" ? <Badge tone="red" className="mt-1">Voided: {e.void_reason}</Badge> : null}
                   </Td>
@@ -174,7 +175,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                         href={`/api/admin/files?bucket=expense-receipts&path=${encodeURIComponent(e.receipt_path)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-royal hover:underline"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-palm hover:underline"
                       >
                         <FileText className="size-3.5" /> View
                       </a>

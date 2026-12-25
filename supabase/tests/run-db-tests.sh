@@ -31,7 +31,7 @@ for t in "$DIR"/tests/[0-9]*.sql; do
   fi
 done
 
-if [ -f "$DIR/tests/concurrency.sh" ]; then
-  if TEST_DB="$DB" bash "$DIR/tests/concurrency.sh"; then echo "PASS concurrency.sh"; else echo "FAIL concurrency.sh"; status=1; fi
-fi
+for c in concurrency concurrency_capacity; do
+  if TEST_DB="$DB" bash "$DIR/tests/$c.sh"; then echo "PASS $c.sh"; else echo "FAIL $c.sh"; status=1; fi
+done
 exit $status

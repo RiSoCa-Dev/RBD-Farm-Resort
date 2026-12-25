@@ -101,11 +101,11 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               aria-selected={tab === key}
               className={cn(
                 "-mb-px rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold",
-                tab === key ? "border-royal text-royal" : "border-transparent text-slate hover:text-navy",
+                tab === key ? "border-palm text-palm" : "border-transparent text-slate hover:text-forest",
               )}
             >
               {label}
-              {key === "pending" && pendingCount ? <span className="ml-1.5 rounded-full bg-sun px-1.5 text-xs text-navy">{pendingCount}</span> : null}
+              {key === "pending" && pendingCount ? <span className="ml-1.5 rounded-full bg-champagne px-1.5 text-xs text-forest">{pendingCount}</span> : null}
             </Link>
           ))}
         </div>
@@ -149,7 +149,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                 return (
                   <Tr key={p.id}>
                     <Td>
-                      <Link href={`/admin/payments/${p.id}`} className="font-mono text-xs font-semibold text-royal hover:underline">{p.reference}</Link>
+                      <Link href={`/admin/payments/${p.id}`} className="font-mono text-xs font-semibold text-palm hover:underline">{p.reference}</Link>
                       {p.external_reference ? <p className="text-xs text-slate">Ref {p.external_reference}</p> : null}
                     </Td>
                     <Td>
@@ -161,7 +161,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
                     <Td className="text-xs">{PAYMENT_KIND[p.kind]}{p.submitted_by_customer ? <span className="block text-slate">Online submission</span> : null}</Td>
                     <Td className="text-xs">
                       {PAYMENT_METHOD[p.method]}
-                      {p.payment_proofs.length ? <FileImage className="ml-1 inline size-3.5 text-royal" aria-label="Has proof" /> : null}
+                      {p.payment_proofs.length ? <FileImage className="ml-1 inline size-3.5 text-palm" aria-label="Has proof" /> : null}
                     </Td>
                     <Td className="text-right font-semibold tabular-nums">{peso(p.amount)}</Td>
                     <Td className="text-xs text-slate">{formatDateTime(p.paid_at)}</Td>

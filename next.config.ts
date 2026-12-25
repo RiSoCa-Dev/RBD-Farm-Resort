@@ -14,7 +14,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
 ];
 
@@ -37,7 +37,20 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
+    ];
+  },
+  // Addresses from the first version of the site keep working, including links in emails already sent.
+  async redirects() {
+    return [
+      { source: "/pools", destination: "/facilities", permanent: true },
+      { source: "/pools/:slug", destination: "/facilities", permanent: true },
+      { source: "/amenities", destination: "/facilities", permanent: true },
+      { source: "/track", destination: "/my-bookings", permanent: true },
+      { source: "/track/:reference", destination: "/my-bookings/:reference", permanent: true },
+    ];
   },
 };
 

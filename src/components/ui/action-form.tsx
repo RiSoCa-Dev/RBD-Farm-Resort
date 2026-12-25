@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -8,10 +8,14 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form";
 import type { ActionState } from "@/lib/utils";
 
-export function SubmitButton({ children, pendingText, ...props }: ButtonProps & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+const PendingContext = React.createContext(false);
+
+export function SubmitButton({ children, pendingText, disabled, ...props }: ButtonProps & { pendingText?: string }) {
+  const status = useFormStatus();
+  const formPending = React.useContext(PendingContext);
+  const pending = status.pending || formPending;
   return (
-    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+    <Button type="submit" disabled={pending || disabled} aria-busy={pending} {...props}>
       {pending ? <Loader2 className="animate-spin" /> : null}
       {pending ? (pendingText ?? children) : children}
     </Button>
@@ -45,7 +49,7 @@ export function ActionForm({
   showMessage?: boolean;
   successToast?: boolean;
 }) {
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const handled = useRef<ActionState>(null);
 
@@ -61,9 +65,18 @@ export function ActionForm({
     }
   }, [state, onSuccess, resetOnSuccess, showMessage, successToast]);
 
+  // React clears a form after its action runs. Submitting by hand keeps what the person typed when something needs fixing.
+  const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => formAction(data));
+  };
+
   return (
     <ErrorsContext.Provider value={state?.errors ?? {}}>
-      <form ref={ref} action={formAction} className={className} noValidate>
+     <PendingContext.Provider value={pending}>
+      <form ref={ref} action={formAction} onSubmit={submit} className={className} noValidate>
         {showMessage && state && !state.ok ? (
           <div className="mb-4">
             <FormMessage state={state} />
@@ -71,6 +84,7 @@ export function ActionForm({
         ) : null}
         {typeof children === "function" ? children(state) : children}
       </form>
+     </PendingContext.Provider>
     </ErrorsContext.Provider>
   );
 }

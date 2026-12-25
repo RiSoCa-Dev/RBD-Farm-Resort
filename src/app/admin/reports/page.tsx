@@ -101,15 +101,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <CardBody>{bySource.length ? <DonutChart data={bySource} /> : <p className="text-sm text-slate">No bookings in this range.</p>}</CardBody>
         </Card>
         <Card>
-          <CardHeader title="Pool occupancy" description="Booked days ÷ days in range" />
+          <CardHeader title="Occupancy" description="Share of days with a confirmed booking" />
           <CardBody className="grid gap-3">
             {occupancy.map((o) => (
               <div key={o.pool}>
                 <div className="mb-1 flex justify-between text-sm"><span className="font-medium text-ink">{o.pool}</span><span className="tabular-nums text-slate">{Number(o.rate).toFixed(0)}% · {o.booked_days}/{o.days} days</span></div>
-                <div className="h-2 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-royal" style={{ width: `${Math.min(100, Number(o.rate))}%` }} /></div>
+                <div className="h-2 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-palm" style={{ width: `${Math.min(100, Number(o.rate))}%` }} /></div>
               </div>
             ))}
-            {occupancy.length === 0 ? <p className="text-sm text-slate">No pools yet.</p> : null}
+            {occupancy.length === 0 ? <p className="text-sm text-slate">No facilities yet.</p> : null}
           </CardBody>
         </Card>
       </div>
@@ -179,7 +179,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <CardHeader title="Revenue by pool" />
               <Table>
                 <thead>
-                  <tr><Th>Pool</Th><Th className="text-right">Bookings</Th><Th className="text-right">Sales</Th><Th className="text-right">Received</Th></tr>
+                  <tr><Th>Facility</Th><Th className="text-right">Bookings</Th><Th className="text-right">Sales</Th><Th className="text-right">Received</Th></tr>
                 </thead>
                 <tbody>
                   {report.by_pool.map((p) => (

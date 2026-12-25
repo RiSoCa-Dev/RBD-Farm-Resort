@@ -435,7 +435,7 @@ begin
   return v_pool;
 end $$;
 
-create or replace function public._start_slots(p_pool public.pools, p_date date, p_minutes integer, p_staff boolean default false)
+create or replace function public._start_slots(p_pool public.pools, p_date date, p_minutes integer, p_staff boolean default false, p_exclude uuid default null)
 returns table (start_at timestamptz, end_at timestamptz, status text)
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -450,12 +450,12 @@ begin
   select s, s + make_interval(mins => p_minutes),
     case when s <= now() + (case when p_staff then interval '0' else v_notice end) then 'past'
          when public._is_blocked(p_pool.id, s, s + make_interval(mins => p_minutes)) then 'closed'
-         when public._is_taken(p_pool.id, s, s + make_interval(mins => p_minutes)) then 'booked'
+         when public._is_taken(p_pool.id, s, s + make_interval(mins => p_minutes), p_exclude) then 'booked'
          else 'available' end
   from generate_series(v_win.open_at, v_win.close_at - make_interval(mins => p_minutes), make_interval(mins => p_pool.slot_interval_minutes)) s;
 end $$;
 
-create or replace function public._sessions(p_pool public.pools, p_date date, p_staff boolean default false)
+create or replace function public._sessions(p_pool public.pools, p_date date, p_staff boolean default false, p_exclude uuid default null)
 returns table (period_id uuid, name text, start_at timestamptz, end_at timestamptz, capacity integer, remaining integer, status text)
 language plpgsql stable security definer set search_path = public as $$
 declare
@@ -474,7 +474,7 @@ begin
   from public.booking_periods bp
   cross join lateral public.period_bounds(p_date, bp.id) pb
   cross join lateral (select least(p_pool.capacity_max, coalesce(v_win.capacity, bp.capacity, p_pool.capacity_max)) as cap) c
-  cross join lateral (select public._guests_booked(p_pool.id, pb.start_at, pb.end_at) as n) g
+  cross join lateral (select public._guests_booked(p_pool.id, pb.start_at, pb.end_at, p_exclude) as n) g
   where bp.pool_id = p_pool.id and bp.is_active
   order by bp.sort_order, bp.start_time;
 end $$;
@@ -541,7 +541,7 @@ begin
 end $$;
 
 -- Sessions (public pool) or start times (private pool, events) for one day.
-create or replace function public.get_day_options(p_pool_id uuid, p_date date, p_minutes integer default null, p_staff boolean default false)
+create or replace function public.get_day_options(p_pool_id uuid, p_date date, p_minutes integer default null, p_staff boolean default false, p_exclude uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_pool public.pools%rowtype := public._require_visible_facility(p_pool_id, p_staff);
@@ -554,14 +554,14 @@ begin
     'sessions', case when v_pool.kind = 'public_pool' then coalesce((select jsonb_agg(jsonb_build_object(
         'period_id', s.period_id, 'name', s.name, 'start_at', s.start_at, 'end_at', s.end_at,
         'capacity', s.capacity, 'remaining', s.remaining, 'status', s.status))
-      from public._sessions(v_pool, p_date, p_staff) s), '[]'::jsonb) end,
+      from public._sessions(v_pool, p_date, p_staff, case when p_staff then p_exclude end) s), '[]'::jsonb) end,
     'slots', case when v_pool.kind in ('private_pool', 'event_area') and p_minutes between 30 and 1440 then coalesce((
       select jsonb_agg(jsonb_build_object('start_at', s.start_at, 'end_at', s.end_at, 'status', s.status) order by s.start_at)
-      from public._start_slots(v_pool, p_date, p_minutes, p_staff) s), '[]'::jsonb) end);
+      from public._start_slots(v_pool, p_date, p_minutes, p_staff, case when p_staff then p_exclude end) s), '[]'::jsonb) end);
 end $$;
 
--- Live quote for the booking form and staff form.
-create or replace function public.quote_reservation(p_pool_id uuid, p_selection jsonb, p_staff boolean default false)
+-- Live quote for the booking form and staff form. Staff editing a booking pass its id, so it doesn't clash with itself.
+create or replace function public.quote_reservation(p_pool_id uuid, p_selection jsonb, p_staff boolean default false, p_exclude uuid default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_pool public.pools%rowtype := public._require_visible_facility(p_pool_id, p_staff);
@@ -569,7 +569,7 @@ declare
 begin
   v_res := public._resolve_reservation(v_pool, p_selection, p_staff);
   begin
-    perform public._assert_slot_free(v_pool, v_res);
+    perform public._assert_slot_free(v_pool, v_res, case when p_staff then p_exclude end);
     return v_res || jsonb_build_object('available', true);
   exception when raise_exception then
     return v_res || jsonb_build_object('available', false, 'unavailable_reason', sqlerrm);
@@ -596,6 +596,11 @@ end $$;
 create or replace function public.access_code_for(p_token text)
 returns text language sql immutable set search_path = public as $$
   select upper(left(public.sha256_hex('rbd-code:' || p_token), 10))
+$$;
+
+create or replace function public._token_for(p_key uuid, p_booking_id uuid)
+returns text language sql immutable set search_path = public as $$
+  select left(public.sha256_hex('rbd-access:' || p_key || ':' || p_booking_id), 48)
 $$;
 
 create or replace function public.create_reservation(
@@ -637,12 +642,18 @@ begin
   if p_idempotency_key is not null then
     -- Two copies of one submission arriving together wait for each other here.
     perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text, 7));
-    select id, reference, status, total_amount, reservation_fee, hold_expires_at into v_existing
+    select id, reference, status, total_amount, reservation_fee, hold_expires_at, access_token_hash into v_existing
     from public.bookings where idempotency_key = p_idempotency_key;
     if found then
+      -- The key is a random value only this visitor's browser knows. If the first answer
+      -- got lost on a weak connection, the same private link can be handed out again.
+      v_token := public._token_for(p_idempotency_key, v_existing.id);
+      if public.sha256_hex(v_token) is distinct from v_existing.access_token_hash then
+        v_token := null; -- staff issued a new link since
+      end if;
       return jsonb_build_object('id', v_existing.id, 'reference', v_existing.reference, 'status', v_existing.status,
         'total_amount', v_existing.total_amount, 'reservation_fee', v_existing.reservation_fee,
-        'hold_expires_at', v_existing.hold_expires_at, 'access_token', null, 'access_code', null, 'duplicate', true);
+        'hold_expires_at', v_existing.hold_expires_at, 'access_token', v_token, 'access_code', public.access_code_for(v_token), 'duplicate', true);
     end if;
   end if;
 
@@ -723,14 +734,18 @@ begin
          else public.setting_numeric('booking.hold_hours', 24) end::integer)) end;
 
   v_reference := public._next_reference();
+  v_booking_id := gen_random_uuid();
+  if p_idempotency_key is not null then
+    v_token := public._token_for(p_idempotency_key, v_booking_id);
+  end if;
   begin
     insert into public.bookings (
-      reference, customer_id, pool_id, period_id, package_id, booking_date, end_date, start_at, end_at,
+      id, reference, customer_id, pool_id, period_id, package_id, booking_date, end_date, start_at, end_at,
       guests, adults, children, toddlers, is_exclusive, schedule_label, contact_name, event_type, setup_requirements,
       status, subtotal, discount, total_amount, reservation_fee, promo_code, selection, preferred_payment_method,
       special_requests, internal_notes, source, hold_expires_at, access_token_hash, access_code_hash, idempotency_key, created_by)
     values (
-      v_reference, v_customer_id, p_pool_id, (v_res ->> 'period_id')::uuid, (v_res ->> 'package_id')::uuid, v_date,
+      v_booking_id, v_reference, v_customer_id, p_pool_id, (v_res ->> 'period_id')::uuid, (v_res ->> 'package_id')::uuid, v_date,
       (v_res ->> 'end_date')::date, v_start, v_end,
       (v_res ->> 'guests')::integer, (v_res ->> 'adults')::integer, (v_res ->> 'children')::integer, (v_res ->> 'toddlers')::integer,
       v_pool.kind <> 'public_pool', v_res ->> 'label', v_name, v_event, v_setup,
@@ -738,8 +753,7 @@ begin
       public._clean_selection(p_selection) || jsonb_strip_nulls(jsonb_build_object('promotion_id', v_res ->> 'promotion_id')), p_payment_method,
       v_requests, case when v_staff then left(coalesce(p_details ->> 'internal_notes', ''), 4000) else '' end, p_source,
       v_hold, public.sha256_hex(v_token), public.sha256_hex(public.access_code_for(v_token)), p_idempotency_key,
-      (select id from public.profiles where id = auth.uid()))
-    returning id into v_booking_id;
+      (select id from public.profiles where id = auth.uid()));
   exception when exclusion_violation then
     raise exception 'SLOT_TAKEN: % is already reserved for the selected time', v_pool.name using errcode = 'P0001';
   end;

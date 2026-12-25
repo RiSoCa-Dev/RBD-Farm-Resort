@@ -19,6 +19,7 @@ interface Row {
   status: BookingStatus;
   total_amount: number;
   pools: { name: string } | null;
+  schedule_label: string | null;
   booking_periods: { name: string } | null;
 }
 
@@ -29,7 +30,7 @@ export default async function AccountPage() {
   // RLS returns only bookings whose customer record is linked to this account.
   const { data } = await supabase
     .from("bookings")
-    .select("id, reference, booking_date, status, total_amount, pools(name), booking_periods(name), customers!inner(user_id)")
+    .select("id, reference, booking_date, status, total_amount, pools(name), schedule_label, booking_periods(name), customers!inner(user_id)")
     .eq("customers.user_id", user.id)
     .order("booking_date", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
@@ -38,11 +39,10 @@ export default async function AccountPage() {
     <div className="container-page py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow">My account</p>
-          <h1 className="mt-2 text-4xl font-semibold text-navy">Hello{user.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}!</h1>
+          <h1 className="text-4xl text-forest sm:text-5xl">Hello{user.fullName ? `, ${user.fullName.split(" ")[0]}` : ""}</h1>
           <p className="mt-1 text-slate">{user.email}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {user.isStaff ? (
             <Button asChild variant="navy">
               <Link href="/admin"><LayoutDashboard /> Admin dashboard</Link>
@@ -61,20 +61,20 @@ export default async function AccountPage() {
           <EmptyState
             icon={<CalendarCheck />}
             title="No bookings linked to your account yet"
-            description="Bookings made while signed in with this email appear here. For other bookings, use Track booking."
-            action={<Button asChild variant="outline"><Link href="/track">Track a booking</Link></Button>}
+            description="Bookings made while signed in with this email appear here. Open any other booking with its reference and code."
+            action={<Button asChild variant="outline"><Link href="/my-bookings">Open a booking</Link></Button>}
           />
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id}>
-                <Link href={`/track/${r.reference}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-pale/60">
+                <Link href={`/my-bookings/${r.reference}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-ivory/60">
                   <div>
-                    <p className="font-semibold text-navy">{r.pools?.name} · {formatDate(r.booking_date, "long")}</p>
-                    <p className="text-xs text-slate">{r.reference} · {r.booking_periods?.name}</p>
+                    <p className="font-semibold text-forest">{r.pools?.name} · {formatDate(r.booking_date, "long")}</p>
+                    <p className="text-xs text-slate">{r.reference} · {r.schedule_label ?? r.booking_periods?.name}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold text-navy">{peso(r.total_amount)}</span>
+                    <span className="font-semibold text-forest">{peso(r.total_amount)}</span>
                     <BookingStatusBadge status={r.status} />
                   </div>
                 </Link>

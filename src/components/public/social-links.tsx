@@ -37,7 +37,7 @@ export function SocialLinks({ social, inverted = false }: { social: Record<strin
           aria-label={key[0].toUpperCase() + key.slice(1)}
           className={cn(
             "grid size-9 place-items-center rounded-full transition-colors",
-            inverted ? "bg-white/10 text-white hover:bg-sun hover:text-navy" : "bg-pale text-royal hover:bg-royal hover:text-white",
+            inverted ? "bg-white/10 text-white hover:bg-champagne hover:text-forest" : "bg-ivory text-palm hover:bg-palm hover:text-white",
           )}
         >
           <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">

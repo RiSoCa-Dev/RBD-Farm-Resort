@@ -427,7 +427,7 @@ from (values
   ('facilities', '/images/facilities/room.webp', 'Room unit', true, 5),
   ('events', '/images/facilities/events.webp', 'Event area', false, 6),
   ('facilities', '/images/facilities/parking.webp', 'Front parking', false, 7),
-  ('grounds', '/images/facilities/sunset.webp', 'Golden hour at the pools', false, 8)
+  ('grounds', '/images/facilities/sunset.webp', 'Loungers by the pool', false, 8)
 ) as v(album, url, caption, featured, sort)
 join public.gallery_albums a on a.slug = v.album
 where not exists (select 1 from public.gallery_images g where g.image_url = v.url);

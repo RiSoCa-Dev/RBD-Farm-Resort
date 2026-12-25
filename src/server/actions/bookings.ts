@@ -5,22 +5,37 @@ import { z } from "zod";
 import { actionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseDbError } from "@/lib/errors";
-import { fieldErrors, pesoAmount, staffBookingSchema } from "@/lib/validation";
+import { formatCode } from "@/lib/access-code";
+import { trackUrl, type BookingEmailKind } from "@/lib/email";
+import { fieldErrors, pesoAmount, selectionSchema, staffBookingSchema } from "@/lib/validation";
+import { notifyGuest } from "@/server/booking-notify";
+import type { PermissionKey } from "@/types";
 import { isIsoDate } from "@/lib/dates";
 import { str, type ActionState } from "@/lib/utils";
 
 const DENIED: ActionState = { ok: false, message: "You don't have permission to do that." };
 
+/** The schedule editor sends the choices as JSON. Prices are never part of it. */
+function readSelection(form: FormData): unknown {
+  try {
+    return JSON.parse(str(form, "selection"));
+  } catch {
+    return null;
+  }
+}
+
 export async function createStaffBooking(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await actionUser("bookings.manage"))) return DENIED;
+  const selection = readSelection(form);
+  if (!selection) return { ok: false, message: "Choose the date, schedule and number of guests first." };
   const parsed = staffBookingSchema.safeParse({
-    poolId: str(form, "poolId"),
-    periodId: str(form, "periodId"),
-    date: str(form, "date"),
-    guests: str(form, "guests"),
+    facilityId: str(form, "facilityId"),
+    selection,
     fullName: str(form, "fullName"),
     mobile: str(form, "mobile"),
     email: str(form, "email"),
+    eventType: str(form, "eventType"),
+    setupRequirements: str(form, "setupRequirements"),
     specialRequests: str(form, "specialRequests"),
     internalNotes: str(form, "internalNotes"),
     source: str(form, "source"),
@@ -29,61 +44,54 @@ export async function createStaffBooking(_prev: ActionState, form: FormData): Pr
   if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
   const b = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_booking", {
-    p_pool_id: b.poolId,
-    p_booking_date: b.date,
-    p_period_id: b.periodId,
-    p_guests: b.guests,
-    p_full_name: b.fullName,
-    p_mobile: b.mobile,
-    p_email: b.email,
-    p_special_requests: b.specialRequests,
+  const { data, error } = await supabase.rpc("create_reservation", {
+    p_pool_id: b.facilityId,
+    p_selection: b.selection,
+    p_contact: { full_name: b.fullName, mobile: b.mobile, email: b.email },
+    p_details: { special_requests: b.specialRequests, event_type: b.eventType, setup_requirements: b.setupRequirements, internal_notes: b.internalNotes },
     p_payment_method: b.paymentMethod,
     p_idempotency_key: str(form, "idempotencyKey") || null,
     p_source: b.source,
-    p_internal_notes: b.internalNotes,
   });
   if (error) return { ok: false, message: parseDbError(error).message };
   revalidatePath("/admin/bookings");
-  redirect(`/admin/bookings/${(data as { id: string }).id}?created=1`);
+  redirect(`/admin/bookings/${(data as { id: string }).id}`);
 }
 
 const updateSchema = z.object({
   bookingId: z.uuid(),
-  poolId: z.uuid(),
-  periodId: z.uuid(),
-  date: z.string().refine(isIsoDate, "Choose a valid date."),
-  guests: z.coerce.number().int().min(1).max(500),
+  change: z.object({ facilityId: z.uuid(), selection: selectionSchema }).nullable(),
+  eventType: z.string().trim().max(80),
+  setupRequirements: z.string().trim().max(1000),
   specialRequests: z.string().trim().max(1000),
   internalNotes: z.string().trim().max(4000),
-  discount: pesoAmount({ allowZero: true }),
+  discount: pesoAmount({ allowZero: true }).nullable(),
   reason: z.string().trim().max(500),
 });
 
 export async function updateBooking(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await actionUser("bookings.manage"))) return DENIED;
+  const rescheduling = str(form, "reschedule") === "1";
+  const selection = rescheduling ? readSelection(form) : null;
+  if (rescheduling && !selection) return { ok: false, message: "Choose the date, schedule and number of guests first." };
   const parsed = updateSchema.safeParse({
     bookingId: str(form, "bookingId"),
-    poolId: str(form, "poolId"),
-    periodId: str(form, "periodId"),
-    date: str(form, "date"),
-    guests: str(form, "guests"),
+    change: rescheduling ? { facilityId: str(form, "facilityId"), selection } : null,
+    eventType: str(form, "eventType"),
+    setupRequirements: str(form, "setupRequirements"),
     specialRequests: str(form, "specialRequests"),
     internalNotes: str(form, "internalNotes"),
-    discount: str(form, "discount") || "0",
+    discount: str(form, "discount") || null,
     reason: str(form, "reason"),
   });
   if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
   const v = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("update_booking", {
+  const { error } = await supabase.rpc("update_reservation", {
     p_booking_id: v.bookingId,
-    p_pool_id: v.poolId,
-    p_booking_date: v.date,
-    p_period_id: v.periodId,
-    p_guests: v.guests,
-    p_special_requests: v.specialRequests,
-    p_internal_notes: v.internalNotes,
+    p_pool_id: v.change?.facilityId ?? null,
+    p_selection: v.change?.selection ?? null,
+    p_details: { special_requests: v.specialRequests, internal_notes: v.internalNotes, event_type: v.eventType, setup_requirements: v.setupRequirements },
     p_discount: v.discount,
     p_reason: v.reason || null,
   });
@@ -92,15 +100,29 @@ export async function updateBooking(_prev: ActionState, form: FormData): Promise
   return { ok: true, message: "Booking updated." };
 }
 
-const STATUS_PERMISSION: Record<string, "bookings.approve" | "bookings.manage"> = {
+/** Makes a new voucher link and verification code, for guests who lost theirs. The old ones stop working. */
+export async function reissueAccess(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await actionUser("bookings.manage"))) return DENIED;
+  const id = str(form, "bookingId");
+  if (!z.uuid().safeParse(id).success) return { ok: false, message: "Invalid booking." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("reissue_guest_access", { p_booking_id: id });
+  if (error) return { ok: false, message: parseDbError(error).message };
+  const r = data as { reference: string; access_token: string; access_code: string };
+  return { ok: true, message: "New code created.", data: { code: formatCode(r.access_code), link: trackUrl(r.reference, r.access_token) } };
+}
+
+const STATUS_PERMISSION: Record<string, PermissionKey> = {
   confirmed: "bookings.approve",
   rejected: "bookings.approve",
   cancelled: "bookings.approve",
   awaiting_payment: "bookings.approve",
-  checked_in: "bookings.manage",
+  checked_in: "checkin.manage",
   completed: "bookings.manage",
   no_show: "bookings.manage",
 };
+
+const MAILED = new Set(["confirmed", "rejected", "cancelled"]);
 
 export async function changeBookingStatus(_prev: ActionState, form: FormData): Promise<ActionState> {
   const to = str(form, "status");
@@ -114,12 +136,14 @@ export async function changeBookingStatus(_prev: ActionState, form: FormData): P
   if (error) return { ok: false, message: parseDbError(error).message };
   revalidatePath(`/admin/bookings/${bookingId}`);
   revalidatePath("/admin/bookings");
-  return { ok: true, message: "Status updated." };
+  revalidatePath("/admin/check-in");
+  const mail = MAILED.has(to) ? await notifyGuest(supabase, bookingId, to as BookingEmailKind, reason || undefined) : null;
+  return { ok: true, message: mail === "sent" ? "Status updated and the guest was emailed." : "Status updated." };
 }
 
 const maintenanceSchema = z
   .object({
-    poolId: z.uuid("Choose a pool."),
+    poolId: z.uuid("Choose a facility."),
     kind: z.enum(["maintenance", "blocked"]),
     startDate: z.string().refine(isIsoDate, "Choose a start date."),
     endDate: z.string().refine(isIsoDate, "Choose an end date."),
@@ -161,7 +185,7 @@ export async function scheduleMaintenance(_prev: ActionState, form: FormData): P
     if (e.code === "MAINTENANCE_CONFLICT") {
       return {
         ok: false,
-        message: `${e.message} To continue, describe how these guests will be handled (authorized managers only).`,
+        message: `${e.message} To continue, describe how these guests will be handled (owners and admins only).`,
         errors: { resolution: "Required because this overlaps existing bookings." },
         data: { conflict: true },
       };
@@ -170,7 +194,7 @@ export async function scheduleMaintenance(_prev: ActionState, form: FormData): P
   }
   revalidatePath("/admin/calendar");
   revalidatePath("/admin/pools");
-  return { ok: true, message: v.kind === "maintenance" ? "Maintenance scheduled." : "Pool blocked." };
+  return { ok: true, message: v.kind === "maintenance" ? "Maintenance scheduled." : "Dates blocked." };
 }
 
 export async function cancelMaintenance(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -181,5 +205,5 @@ export async function cancelMaintenance(_prev: ActionState, form: FormData): Pro
   if (error) return { ok: false, message: parseDbError(error).message };
   revalidatePath("/admin/calendar");
   revalidatePath("/admin/pools");
-  return { ok: true, message: "Maintenance removed. The pool is bookable again." };
+  return { ok: true, message: "Removed. Guests can book these times again." };
 }

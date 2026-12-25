@@ -5,7 +5,7 @@ import Image, { type ImageProps } from "next/image";
  * SVG illustrations or local-development storage URLs without optimization.
  */
 export function ResortImage({ src, alt, ...props }: Omit<ImageProps, "src"> & { src: string | null | undefined }) {
-  const url = src || "/images/hero.svg";
+  const url = src || "/images/facilities/resort.webp";
   const unoptimized = url.endsWith(".svg") || /^https?:\/\/(localhost|127\.0\.0\.1)/.test(url);
   return <Image src={url} alt={alt} unoptimized={unoptimized} {...props} />;
 }

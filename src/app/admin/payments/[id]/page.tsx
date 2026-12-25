@@ -51,7 +51,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <Link href="/admin/payments" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+      <Link href="/admin/payments" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-palm hover:underline">
         <ArrowLeft className="size-4" /> Payments
       </Link>
       <PageHeader
@@ -71,7 +71,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
             <CardHeader title="Payment details" action={<PaymentStatusBadge status={p.status} />} />
             <CardBody>
               <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                <Item label="Amount"><span className="text-2xl font-bold text-navy">{peso(p.amount)}</span></Item>
+                <Item label="Amount"><span className="text-2xl font-bold text-forest">{peso(p.amount)}</span></Item>
                 <Item label="GCash / bank reference">{p.external_reference ? <span className="font-mono">{p.external_reference}</span> : "—"}</Item>
                 <Item label="Paid at (as stated)">{formatDateTime(p.paid_at)}</Item>
                 <Item label="Submitted">{formatDateTime(p.created_at)}</Item>
@@ -111,15 +111,15 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
                   {p.payment_proofs.map((f) => {
                     const href = `/api/admin/files?bucket=payment-proofs&path=${encodeURIComponent(f.storage_path)}`;
                     return f.mime_type === "application/pdf" ? (
-                      <a key={f.id} href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-line p-4 hover:border-royal">
-                        <FileText className="size-8 text-royal" />
-                        <span className="text-sm font-semibold text-navy">Open PDF proof <ExternalLink className="inline size-3.5" /></span>
+                      <a key={f.id} href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-line p-4 hover:border-palm">
+                        <FileText className="size-8 text-palm" />
+                        <span className="text-sm font-semibold text-forest">Open PDF proof <ExternalLink className="inline size-3.5" /></span>
                       </a>
                     ) : (
                       <a key={f.id} href={href} target="_blank" rel="noopener noreferrer" className="group block overflow-hidden rounded-xl border border-line">
                         {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not optimisable */}
                         <img src={href} alt="Uploaded proof of payment" className="max-h-[520px] w-full bg-mist object-contain" />
-                        <span className="block px-3 py-2 text-xs font-semibold text-royal group-hover:underline">Open full size <ExternalLink className="inline size-3" /></span>
+                        <span className="block px-3 py-2 text-xs font-semibold text-palm group-hover:underline">Open full size <ExternalLink className="inline size-3" /></span>
                       </a>
                     );
                   })}
@@ -131,7 +131,7 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
 
         <div className="grid content-start gap-6">
           {p.status === "pending" ? (
-            <Card className="border-sun/60">
+            <Card className="border-champagne/60">
               <CardHeader title="Verify this payment" description="Check your GCash/bank app or cash count first." />
               <CardBody>
                 {canVerify ? (
@@ -145,20 +145,20 @@ export default async function PaymentDetailPage({ params }: { params: Promise<{ 
           <Card>
             <CardHeader title="Booking" action={<BookingStatusBadge status={b.status} />} />
             <CardBody className="grid gap-3 text-sm">
-              <Link href={`/admin/bookings/${b.id}`} className="font-mono font-semibold text-royal hover:underline">{b.reference}</Link>
+              <Link href={`/admin/bookings/${b.id}`} className="font-mono font-semibold text-palm hover:underline">{b.reference}</Link>
               <p className="text-ink">{b.customers?.full_name}<span className="block text-xs text-slate">{b.customers?.mobile} · {b.customers?.email}</span></p>
               <p className="text-slate">{b.pools?.name} · {formatDate(b.booking_date, "long")}</p>
               <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-line pt-3">
                 <dt className="text-slate">Total</dt>
                 <dd className="text-right font-semibold">{peso(b.total_amount)}</dd>
-                <dt className="text-slate">Reservation fee</dt>
+                <dt className="text-slate">Deposit</dt>
                 <dd className="text-right">{peso(b.reservation_fee)}</dd>
                 <dt className="text-slate">Verified paid</dt>
                 <dd className="text-right text-success">{peso(bal?.net_paid ?? 0)}</dd>
                 <dt className="text-slate">Under review</dt>
                 <dd className="text-right">{peso(bal?.pending_amount ?? 0)}</dd>
-                <dt className="font-semibold text-navy">Balance due</dt>
-                <dd className="text-right font-bold text-navy">{peso(bal?.balance_due ?? b.total_amount)}</dd>
+                <dt className="font-semibold text-forest">Balance due</dt>
+                <dd className="text-right font-bold text-forest">{peso(bal?.balance_due ?? b.total_amount)}</dd>
               </dl>
               {bal ? <PaymentStateBadge state={bal.payment_state as PaymentState} /> : null}
             </CardBody>

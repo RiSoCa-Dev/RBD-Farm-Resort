@@ -19,10 +19,10 @@ export default async function SetupPage() {
   }
   const tokenSet = Boolean(process.env.SETUP_TOKEN && process.env.SETUP_TOKEN.length >= 24);
   return (
-    <div className="grid min-h-screen place-items-center bg-pale px-4 py-12">
+    <div className="grid min-h-screen place-items-center bg-ivory px-4 py-12">
       <div className="w-full max-w-lg rounded-[var(--radius-card)] bg-white p-8 shadow-lift">
-        <Logo name="RBD Farms Resort & Leisure" />
-        <h1 className="mt-8 text-3xl font-semibold text-navy">Create the first administrator</h1>
+        <Logo name="RBD Farm and Resort" />
+        <h1 className="mt-8 text-3xl text-forest">Create the first administrator</h1>
         <p className="mt-2 text-sm text-slate">
           This page works only once, while no administrator exists. You need the one-time setup token from the server&apos;s
           <code className="mx-1 rounded bg-mist px-1">SETUP_TOKEN</code> environment variable.

@@ -57,16 +57,28 @@ export function formatTime(value: string): string {
   return `${hour}:${String(m).padStart(2, "0")} ${suffix}`;
 }
 
+/** Clock time of a timestamp at the resort, e.g. "9:00 AM". */
+export function formatClock(value: string): string {
+  return new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: RESORT_TZ }).format(new Date(value)).replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+}
+
+/** 180 -> "3 hours", 90 -> "1.5 hours" */
+export function formatDuration(minutes: number): string {
+  const h = minutes / 60;
+  return `${Number.isInteger(h) ? h : h.toFixed(1)} ${h === 1 ? "hour" : "hours"}`;
+}
+
 export const BOOKING_STATUS: Record<BookingStatus, { label: string; tone: Tone }> = {
   pending: { label: "Pending", tone: "amber" },
-  awaiting_payment: { label: "Awaiting Payment", tone: "amber" },
-  payment_verification: { label: "Payment Verification", tone: "sky" },
+  awaiting_payment: { label: "Awaiting payment", tone: "amber" },
+  payment_verification: { label: "Checking payment", tone: "sky" },
   confirmed: { label: "Confirmed", tone: "blue" },
-  checked_in: { label: "Checked In", tone: "green" },
+  checked_in: { label: "Checked in", tone: "green" },
   completed: { label: "Completed", tone: "slate" },
   cancelled: { label: "Cancelled", tone: "red" },
   rejected: { label: "Rejected", tone: "red" },
-  no_show: { label: "No Show", tone: "red" },
+  no_show: { label: "No-show", tone: "red" },
+  expired: { label: "Expired", tone: "slate" },
 };
 
 export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }> = {
@@ -80,17 +92,20 @@ export const PAYMENT_STATE: Record<PaymentState, { label: string; tone: Tone }> 
   partial: { label: "Partially paid", tone: "blue" },
   under_review: { label: "Under review", tone: "amber" },
   unpaid: { label: "Unpaid", tone: "slate" },
+  refunded: { label: "Refunded", tone: "slate" },
+  rejected: { label: "Rejected", tone: "red" },
 };
 
 export const PAYMENT_METHOD: Record<PaymentMethod, string> = {
   gcash: "GCash",
+  maya: "Maya",
   cash: "Cash",
   bank_transfer: "Bank transfer",
   other: "Other",
 };
 
 export const PAYMENT_KIND: Record<PaymentKind, string> = {
-  reservation_fee: "Reservation fee",
+  reservation_fee: "Deposit",
   partial: "Partial payment",
   full: "Full payment",
   balance: "Remaining balance",

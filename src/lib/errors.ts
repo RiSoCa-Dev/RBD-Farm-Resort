@@ -3,9 +3,11 @@
  * Unknown errors never leak internal details to users.
  */
 const FRIENDLY: Record<string, string> = {
-  SLOT_TAKEN: "Sorry, that pool was just reserved for this date and period. Please pick another date or pool.",
-  POOL_UNAVAILABLE: "That pool is not available on the selected date.",
-  CAPACITY_EXCEEDED: "The number of guests is above this pool's limit.",
+  NOT_BOOKABLE: "This facility is included with your visit, so there is nothing to book.",
+  INVALID_PROMO: "That promo code can't be used for this booking.",
+  SLOT_TAKEN: "Sorry, that time was just taken. Please choose another date or time.",
+  POOL_UNAVAILABLE: "That facility is not available on the selected date.",
+  CAPACITY_EXCEEDED: "The number of guests is above this facility's limit.",
   DATE_NOT_ALLOWED: "That date can't be booked.",
   INVALID_PERIOD: "That booking period isn't available.",
   INVALID_INPUT: "Some details are invalid. Please check the form.",
@@ -18,7 +20,7 @@ const FRIENDLY: Record<string, string> = {
   OVERREFUND: "The refund is more than the amount paid.",
   ALREADY_REVIEWED: "This payment has already been reviewed.",
   INVALID_TRANSITION: "The booking can't move to that status.",
-  FEE_NOT_PAID: "The reservation fee hasn't been verified yet.",
+  FEE_NOT_PAID: "The deposit hasn't been verified yet.",
   MAINTENANCE_CONFLICT: "This period overlaps existing bookings.",
   TOTAL_BELOW_PAID: "The new total is lower than what was already paid.",
   IMMUTABLE_RECORD: "This record can't be changed.",

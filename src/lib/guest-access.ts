@@ -3,9 +3,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
 /**
- * Guests prove access to a booking with reference + email (or the private
- * token link). After a successful lookup we remember that proof in a signed,
- * httpOnly cookie so the email never has to appear in a URL.
+ * Guests prove access to a booking with reference + verification code (or the
+ * private token link). After a successful lookup we remember that proof in a signed,
+ * httpOnly cookie so the code never has to appear in a URL.
  */
 const COOKIE = "rbd_guest";
 const MAX_AGE = 60 * 60 * 2; // 2 hours
@@ -23,6 +23,7 @@ function sign(payload: string) {
 export interface GuestProof {
   reference: string;
   email?: string;
+  code?: string;
   token?: string;
 }
 
@@ -50,7 +51,7 @@ export async function readGuestProof(reference: string): Promise<GuestProof | nu
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as GuestProof & { exp: number };
     if (data.exp < Date.now() || data.reference !== reference) return null;
-    return { reference: data.reference, email: data.email, token: data.token };
+    return { reference: data.reference, email: data.email, code: data.code, token: data.token };
   } catch {
     return null;
   }

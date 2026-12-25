@@ -67,13 +67,14 @@ async function build(kind: string, sp: URLSearchParams, from: string | undefined
         pageSize: MAX_ROWS,
       });
       return toCsv(
-        ["Reference", "Booking date", "Period", "Pool", "Customer", ...(withContact ? ["Mobile", "Email"] : []), "Guests", "Status", "Source", "Total", "Paid", "Balance", "Payment state", "Created"],
+        ["Reference", "Date", "Check-out", "Schedule", "Facility", "Guest", ...(withContact ? ["Mobile", "Email"] : []), "Guests", "Status", "Source", "Total", "Paid", "Balance", "Payment state", "Created"],
         rows.map((r) => [
           r.reference,
           r.booking_date,
-          r.booking_periods?.name,
+          r.end_date,
+          r.schedule_label ?? r.booking_periods?.name,
           r.pools?.name,
-          r.customers?.full_name,
+          r.contact_name ?? r.customers?.full_name,
           ...(withContact ? [r.customers?.mobile, r.customers?.email] : []),
           r.guests,
           BOOKING_STATUS[r.status].label,

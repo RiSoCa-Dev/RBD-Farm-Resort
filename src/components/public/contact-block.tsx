@@ -1,48 +1,46 @@
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
-import type { PublicSettings } from "@/lib/settings";
+import { Clock, Mail, MapPin, Navigation, Phone } from "lucide-react";
 import { ContactForm } from "@/components/public/contact-form";
 import { SocialLinks } from "@/components/public/social-links";
+import { Button } from "@/components/ui/button";
+import type { PublicSettings } from "@/lib/settings";
 
-export function ContactBlock({ settings }: { settings: PublicSettings }) {
+/** Google Maps link from the owner's coordinates, or the link they pasted. Never guessed. */
+export function directionsUrl(s: PublicSettings): string | null {
+  const { lat, lng } = s.mapCoordinates;
+  if (lat !== null && lng !== null) return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  return s.mapUrl || null;
+}
+
+export function ContactBlock({ settings: s }: { settings: PublicSettings }) {
+  const directions = directionsUrl(s);
   const items = [
-    settings.address && { icon: MapPin, label: "Location", value: settings.address, href: settings.mapUrl || undefined },
-    settings.phone && { icon: Phone, label: "Phone", value: settings.phone, href: `tel:${settings.phone}` },
-    settings.email && { icon: Mail, label: "Email", value: settings.email, href: `mailto:${settings.email}` },
-    settings.operatingHours && { icon: Clock, label: "Operating hours", value: settings.operatingHours },
-  ].filter(Boolean) as { icon: typeof MapPin; label: string; value: string; href?: string }[];
+    { icon: MapPin, label: "Address", value: s.address, href: null },
+    { icon: Phone, label: "Phone", value: s.phone, href: `tel:${s.phone}` },
+    { icon: Mail, label: "Email", value: s.email, href: `mailto:${s.email}` },
+    { icon: Clock, label: "Opening hours", value: s.operatingHours, href: null },
+  ].filter((i) => i.value);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
-      <div className="rounded-[var(--radius-card)] bg-navy p-8 text-white shadow-lift">
-        <h3 className="text-2xl font-semibold">Get in touch</h3>
-        <p className="mt-2 text-sm text-white/70">Questions about pools, dates or events? Send us a message.</p>
-        <ul className="mt-8 space-y-5">
-          {items.length === 0 ? <li className="text-sm text-white/70">Contact details will be published soon.</li> : null}
+    <div className="grid gap-10 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+      <div>
+        <ul className="space-y-6">
+          {!s.address && !s.phone && !s.email ? <li className="text-lg text-slate">Our address and phone number will be posted here soon. Until then, send us a message and we&apos;ll get back to you.</li> : null}
           {items.map((item) => (
             <li key={item.label} className="flex gap-4">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/10 text-sun">
-                <item.icon className="size-5" aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block text-xs font-semibold uppercase tracking-wider text-white/60">{item.label}</span>
-                {item.href ? (
-                  <a href={item.href} className="font-medium hover:text-sun" {...(item.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-                    {item.value}
-                  </a>
-                ) : (
-                  <span className="font-medium">{item.value}</span>
-                )}
-              </span>
+              <item.icon className="mt-1 size-5 shrink-0 text-bronze" aria-hidden="true" />
+              <div>
+                <p className="text-sm text-slate">{item.label}</p>
+                {item.href ? <a href={item.href} className="break-words text-lg font-medium text-forest underline-offset-4 hover:underline">{item.value}</a> : <p className="text-lg font-medium text-forest">{item.value}</p>}
+              </div>
             </li>
           ))}
         </ul>
-        <div className="mt-8">
-          <SocialLinks social={settings.social} inverted />
-        </div>
+        {directions ? (
+          <Button asChild className="mt-8"><a href={directions} target="_blank" rel="noopener noreferrer"><Navigation /> Get directions</a></Button>
+        ) : null}
+        <div className="mt-8"><SocialLinks social={s.social} /></div>
       </div>
-      <div className="rounded-[var(--radius-card)] border border-line bg-white p-8 shadow-soft">
-        <ContactForm />
-      </div>
+      <div className="rounded-[2rem] bg-white p-6 shadow-soft sm:p-9"><ContactForm /></div>
     </div>
   );
 }

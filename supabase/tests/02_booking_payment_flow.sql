@@ -35,8 +35,7 @@ begin
 
   -- 2. Idempotent retry returns the same booking, without a token
   r2 := tests.create_booking(v_pool1, v_date, v_whole, 12, 'Juan Dela Cruz', '09171234567', 'juan@example.com', '', 'gcash', v_key);
-  perform tests.assert(r2 ->> 'reference' = v_ref and (r2 ->> 'duplicate')::boolean, 'idempotent retry');
-  perform tests.assert(r2 ->> 'access_token' is null, 'token not re-issued');
+  perform tests.assert(r2 ->> 'reference' = v_ref and (r2 ->> 'duplicate')::boolean and r2 ->> 'access_token' = v_token, 'idempotent retry returns the same booking and link');
 
   -- 3. Double booking is rejected (same period and overlapping slot)
   perform tests.expect_error(format($q$select tests.create_booking(%L, %L, %L, 5, 'Maria Santos', '09181112222', 'maria@example.com')$q$,

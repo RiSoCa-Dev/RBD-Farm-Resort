@@ -2,20 +2,26 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { addDays, resortToday } from "@/lib/dates";
 import { isSupabaseConfigured } from "@/lib/env";
-import type { AvailabilityCell } from "@/types";
+import type { CalendarDay, Pool } from "@/types";
 
-/** Counts, per pool, how many of the next `days` days still have an open period. */
-export async function upcomingOpenDays(days = 7): Promise<Record<string, { open: number; days: number }>> {
+export interface NextOpening {
+  /** First day with space in the coming two weeks, or null. */
+  next: string | null;
+  today: boolean;
+}
+
+/** For each bookable facility, the next day a guest could still book. */
+export async function nextOpenings(facilities: Pool[]): Promise<Record<string, NextOpening>> {
   if (!isSupabaseConfigured()) return {};
   const supabase = await createClient();
-  const today = resortToday();
-  const { data } = await supabase.rpc("get_public_availability", { p_from: today, p_to: addDays(today, days - 1), p_pool_id: null });
-  const result: Record<string, { open: number; days: number }> = {};
-  const openDates = new Map<string, Set<string>>();
-  for (const c of (data ?? []) as AvailabilityCell[]) {
-    if (!openDates.has(c.pool_id)) openDates.set(c.pool_id, new Set());
-    if (c.status === "available") openDates.get(c.pool_id)!.add(c.booking_date);
-  }
-  for (const [pool, set] of openDates) result[pool] = { open: set.size, days };
-  return result;
+  const from = resortToday();
+  const bookable = facilities.filter((f) => f.kind !== "fishpond" && f.kind !== "parking");
+  const rows = await Promise.all(
+    bookable.map(async (f) => {
+      const { data } = await supabase.rpc("get_facility_calendar", { p_pool_id: f.id, p_from: from, p_to: addDays(from, 13) });
+      const open = ((data ?? []) as CalendarDay[]).find((d) => d.status === "available" || d.status === "limited");
+      return [f.id, { next: open?.day ?? null, today: open?.day === from }] as const;
+    }),
+  );
+  return Object.fromEntries(rows);
 }

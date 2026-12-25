@@ -51,7 +51,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <Link href="/admin/customers" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+      <Link href="/admin/customers" className="mb-3 inline-flex items-center gap-1 text-sm font-semibold text-palm hover:underline">
         <ArrowLeft className="size-4" /> Customers
       </Link>
       <PageHeader
@@ -78,8 +78,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <Card className="h-fit">
           <CardHeader title="Contact" />
           <CardBody className="grid gap-3 text-sm">
-            <a href={`tel:${customer.mobile}`} className="flex items-center gap-2 text-ink hover:text-royal"><Phone className="size-4 text-royal" /> {customer.mobile}</a>
-            <a href={`mailto:${customer.email}`} className="flex items-center gap-2 break-all text-ink hover:text-royal"><Mail className="size-4 text-royal" /> {customer.email}</a>
+            <a href={`tel:${customer.mobile}`} className="flex items-center gap-2 text-ink hover:text-palm"><Phone className="size-4 text-palm" /> {customer.mobile}</a>
+            <a href={`mailto:${customer.email}`} className="flex items-center gap-2 break-all text-ink hover:text-palm"><Mail className="size-4 text-palm" /> {customer.email}</a>
             <div className="border-t border-line pt-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate">Internal notes</p>
               <p className="mt-1 whitespace-pre-line text-ink">{customer.notes || <span className="text-slate">No notes yet.</span>}</p>
@@ -96,7 +96,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                 <tr>
                   <Th>Reference</Th>
                   <Th>Date</Th>
-                  <Th>Pool</Th>
+                  <Th>Facility</Th>
                   <Th>Status</Th>
                   <Th>Payment</Th>
                   <Th className="text-right">Total</Th>
@@ -107,7 +107,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
                   const x = bal.get(b.id);
                   return (
                     <Tr key={b.id}>
-                      <Td><Link href={`/admin/bookings/${b.id}`} className="font-mono text-xs font-semibold text-royal hover:underline">{b.reference}</Link></Td>
+                      <Td><Link href={`/admin/bookings/${b.id}`} className="font-mono text-xs font-semibold text-palm hover:underline">{b.reference}</Link></Td>
                       <Td className="text-xs">{formatDate(b.booking_date)}<span className="block text-slate">{b.booking_periods?.name}</span></Td>
                       <Td className="text-xs">{b.pools?.name} · {b.guests} guests</Td>
                       <Td><BookingStatusBadge status={b.status} /></Td>

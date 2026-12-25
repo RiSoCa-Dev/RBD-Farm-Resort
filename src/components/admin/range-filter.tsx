@@ -40,7 +40,7 @@ export function RangeFilter({ preset, from, to }: { preset: string; from: string
             onClick={() => (key === "custom" ? setShowCustom(true) : (setShowCustom(false), go({ range: key })))}
             className={cn(
               "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
-              (key === "custom" ? showCustom : preset === key && !showCustom) ? "bg-royal text-white" : "text-navy hover:bg-pale",
+              (key === "custom" ? showCustom : preset === key && !showCustom) ? "bg-palm text-white" : "text-forest hover:bg-ivory",
             )}
           >
             {label}

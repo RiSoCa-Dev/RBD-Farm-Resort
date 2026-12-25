@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   return (
     <>
-      <h1 className="text-3xl font-semibold text-navy">Welcome back</h1>
+      <h1 className="text-3xl text-forest">Welcome back</h1>
       <p className="mt-2 text-sm text-slate">Sign in to manage your bookings or the resort.</p>
       {firstParam(sp.error) ? (
         <p role="alert" className="mt-4 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger">That link is invalid or has expired. Please try again.</p>
@@ -18,8 +18,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <LoginForm next={firstParam(sp.next) ?? ""} />
       </div>
       <div className="mt-6 flex justify-between text-sm">
-        <Link href="/auth/forgot-password" className="font-medium text-royal hover:underline">Forgot password?</Link>
-        <Link href="/auth/signup" className="font-medium text-royal hover:underline">Create an account</Link>
+        <Link href="/auth/forgot-password" className="font-medium text-palm hover:underline">Forgot password?</Link>
+        <Link href="/auth/signup" className="font-medium text-palm hover:underline">Create an account</Link>
       </div>
     </>
   );

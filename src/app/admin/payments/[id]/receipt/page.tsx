@@ -62,24 +62,24 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <Link href={`/admin/payments/${p.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">
+        <Link href={`/admin/payments/${p.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-palm hover:underline">
           <ArrowLeft className="size-4" /> Back to payment
         </Link>
         <PrintButton label="Print receipt" />
       </div>
       <article className="print-sheet rounded-2xl border border-line bg-white p-8 shadow-soft print:border-0 print:shadow-none">
-        <header className="flex items-start justify-between gap-4 border-b-2 border-navy pb-5">
+        <header className="flex items-start justify-between gap-4 border-b-2 border-forest pb-5">
           <div className="flex items-center gap-3">
             <LogoMark className="size-12" />
             <div>
-              <p className="font-display text-xl font-semibold text-navy">{settings.name}</p>
+              <p className="font-display text-xl font-semibold text-forest">{settings.name}</p>
               {settings.address ? <p className="text-xs text-slate">{settings.address}</p> : null}
               <p className="text-xs text-slate">{[settings.phone, settings.email].filter(Boolean).join(" · ")}</p>
             </div>
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate">Acknowledgement receipt</p>
-            <p className="font-mono text-lg font-bold text-navy">{r.receipt_number}</p>
+            <p className="font-mono text-lg font-bold text-forest">{r.receipt_number}</p>
             <p className="text-xs text-slate">{formatDateTime(r.issued_at)}</p>
           </div>
         </header>
@@ -123,8 +123,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <dd className="text-right tabular-nums">{peso(b.total_amount)}</dd>
           <dt className="text-slate">Total paid to date</dt>
           <dd className="text-right tabular-nums">{peso(bal?.net_paid ?? p.amount)}</dd>
-          <dt className="font-semibold text-navy">Balance due</dt>
-          <dd className="text-right font-bold tabular-nums text-navy">{peso(bal?.balance_due ?? 0)}</dd>
+          <dt className="font-semibold text-forest">Balance due</dt>
+          <dd className="text-right font-bold tabular-nums text-forest">{peso(bal?.balance_due ?? 0)}</dd>
         </dl>
 
         <footer className="mt-10 grid gap-6 border-t border-line pt-5 text-xs text-slate sm:grid-cols-2">

@@ -8,6 +8,7 @@ import { fieldErrors, refundSchema, staffPaymentSchema } from "@/lib/validation"
 import { bookingEmail, sendEmail, trackUrl } from "@/lib/email";
 import { getPublicSettings } from "@/lib/settings";
 import { peso } from "@/lib/format";
+import { bookingStatus, notifyGuest } from "@/server/booking-notify";
 import { str, type ActionState } from "@/lib/utils";
 
 const DENIED: ActionState = { ok: false, message: "You don't have permission to do that." };
@@ -25,6 +26,7 @@ export async function recordPayment(_prev: ActionState, form: FormData): Promise
   if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
   const p = parsed.data;
   const supabase = await createClient();
+  const before = await bookingStatus(supabase, p.bookingId);
   const { data, error } = await supabase.rpc("record_payment", {
     p_booking_id: p.bookingId,
     p_amount: p.amount,
@@ -35,6 +37,8 @@ export async function recordPayment(_prev: ActionState, form: FormData): Promise
   });
   if (error) return { ok: false, message: parseDbError(error).message };
   const result = data as { status: string; receipt_number: string | null };
+  // A verified deposit confirms the booking, so the guest gets their voucher email.
+  if (before !== "confirmed" && (await bookingStatus(supabase, p.bookingId)) === "confirmed") await notifyGuest(supabase, p.bookingId, "confirmed");
   revalidatePath(`/admin/bookings/${p.bookingId}`);
   revalidatePath("/admin/payments");
   return {
@@ -50,6 +54,7 @@ export async function reviewPayment(_prev: ActionState, form: FormData): Promise
   const approve = str(form, "decision") === "approve";
   const note = str(form, "note").trim().slice(0, 1000);
   const supabase = await createClient();
+  const { data: target } = await supabase.from("payments").select("booking_id, bookings(status)").eq("id", paymentId).maybeSingle();
   const { data, error } = await supabase.rpc("review_payment", { p_payment_id: paymentId, p_approve: approve, p_note: note || null });
   if (error) return { ok: false, message: parseDbError(error).message };
 
@@ -59,7 +64,7 @@ export async function reviewPayment(_prev: ActionState, form: FormData): Promise
     .select("amount, bookings(id, reference, customers(full_name, email))")
     .eq("id", paymentId)
     .maybeSingle();
-  const row = info as unknown as { amount: number; bookings: { id: string; reference: string; customers: { full_name: string; email: string } } } | null;
+  const row = info as unknown as { amount: number; bookings: { id: string; reference: string; customers: { full_name: string; email: string | null } } } | null;
   if (row?.bookings?.customers?.email) {
     const settings = await getPublicSettings();
     const { html, text } = bookingEmail({
@@ -81,9 +86,12 @@ export async function reviewPayment(_prev: ActionState, form: FormData): Promise
     }).catch(() => undefined);
   }
 
+  const r = data as { receipt_number: string | null; booking_status: string };
+  const was = target as unknown as { booking_id: string; bookings: { status: string } | null } | null;
+  if (was && was.bookings?.status !== "confirmed" && r.booking_status === "confirmed") await notifyGuest(supabase, was.booking_id, "confirmed");
+
   revalidatePath("/admin/payments");
   revalidatePath(`/admin/payments/${paymentId}`);
-  const r = data as { receipt_number: string | null; booking_status: string };
   return { ok: true, message: approve ? `Payment verified. Receipt ${r.receipt_number}. Booking is now ${r.booking_status.replace("_", " ")}.` : "Payment rejected." };
 }
 

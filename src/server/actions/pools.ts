@@ -1,11 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { actionUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { parseDbError } from "@/lib/errors";
-import { fieldErrors, pesoAmount, poolSchema } from "@/lib/validation";
+import { facilitySchema, fieldErrors } from "@/lib/validation";
 import { UploadError } from "@/lib/uploads";
 import { isIsoDate } from "@/lib/dates";
 import { hasFile, removePublicImage, uploadPublicImage } from "@/server/storage";
@@ -20,20 +19,36 @@ function refresh(poolId?: string) {
   revalidatePath("/", "layout");
 }
 
-export async function savePool(_prev: ActionState, form: FormData): Promise<ActionState> {
+export async function saveFacility(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await actionUser("pools.manage"))) return DENIED;
   const id = str(form, "id");
-  if (id && !uuid.safeParse(id).success) return { ok: false, message: "Invalid pool." };
-  const parsed = poolSchema.safeParse({
+  if (!uuid.safeParse(id).success) return { ok: false, message: "Invalid facility." };
+  const supabase = await createClient();
+  const { data: before } = await supabase.from("pools").select("*").eq("id", id).maybeSingle();
+  if (!before) return { ok: false, message: "That facility no longer exists." };
+  // The form shows only the fields that matter for this kind of facility; the rest keep their value.
+  const field = (name: string, column: string) => (form.has(name) ? str(form, name) : String(before[column] ?? ""));
+  const parsed = facilitySchema.safeParse({
     name: str(form, "name"),
-    slug: str(form, "slug"),
     shortDescription: str(form, "shortDescription"),
     description: str(form, "description"),
-    capacityMin: str(form, "capacityMin"),
-    capacityMax: str(form, "capacityMax"),
-    depthLabel: str(form, "depthLabel"),
-    basePrice: str(form, "basePrice"),
-    sortOrder: str(form, "sortOrder") || "0",
+    highlights: str(form, "highlights"),
+    capacityMin: field("capacityMin", "capacity_min"),
+    capacityMax: field("capacityMax", "capacity_max"),
+    depthLabel: field("depthLabel", "depth_label"),
+    basePrice: field("basePrice", "base_price"),
+    childPrice: field("childPrice", "child_price"),
+    freeChildAge: field("freeChildAge", "free_child_age"),
+    includedGuests: field("includedGuests", "included_guests"),
+    extraGuestPrice: field("extraGuestPrice", "extra_guest_price"),
+    extraHourPrice: field("extraHourPrice", "extra_hour_price"),
+    maxExtraHours: field("maxExtraHours", "max_extra_hours"),
+    slotInterval: field("slotInterval", "slot_interval_minutes"),
+    checkIn: field("checkIn", "check_in_time").slice(0, 5),
+    checkOut: field("checkOut", "check_out_time").slice(0, 5),
+    maxNights: field("maxNights", "max_nights"),
+    depositPercent: field("depositPercent", "deposit_percent"),
+    sortOrder: field("sortOrder", "sort_order"),
     isActive: bool(form, "isActive"),
     isPublished: bool(form, "isPublished"),
   });
@@ -50,62 +65,71 @@ export async function savePool(_prev: ActionState, form: FormData): Promise<Acti
       return { ok: false, message: msg, errors: { image: msg } };
     }
   }
-  const row = {
-    name: p.name,
-    slug: p.slug,
-    short_description: p.shortDescription,
-    description: p.description,
-    capacity_min: p.capacityMin,
-    capacity_max: p.capacityMax,
-    depth_label: p.depthLabel,
-    base_price: p.basePrice,
-    sort_order: p.sortOrder,
-    is_active: p.isActive,
-    is_published: p.isPublished,
-    ...(imageUrl ? { main_image_url: imageUrl } : {}),
-  };
-  const supabase = await createClient();
-  let poolId = id;
-  if (id) {
-    const { error } = await supabase.from("pools").update(row).eq("id", id);
-    if (error) return { ok: false, message: error.code === "23505" ? "Another pool already uses this web address (slug)." : parseDbError(error).message };
-  } else {
-    const { data, error } = await supabase.from("pools").insert(row).select("id").single();
-    if (error) return { ok: false, message: error.code === "23505" ? "Another pool already uses this web address (slug)." : parseDbError(error).message };
-    poolId = data.id as string;
-  }
-
-  // Amenities offered at this pool.
-  const amenityIds = form.getAll("amenities").filter((v): v is string => typeof v === "string" && uuid.safeParse(v).success);
-  await supabase.from("pool_amenities").delete().eq("pool_id", poolId);
-  if (amenityIds.length) {
-    const { error } = await supabase.from("pool_amenities").insert(amenityIds.map((a) => ({ pool_id: poolId, amenity_id: a })));
-    if (error) return { ok: false, message: parseDbError(error).message };
-  }
-  refresh(poolId);
-  if (!id) redirect(`/admin/pools/${poolId}?created=1`);
-  return { ok: true, message: "Pool saved." };
-}
-
-export async function setPoolArchived(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (!(await actionUser("pools.manage"))) return DENIED;
-  const id = str(form, "id");
-  if (!uuid.safeParse(id).success) return { ok: false, message: "Invalid pool." };
-  const archived = bool(form, "archived");
-  const supabase = await createClient();
   const { error } = await supabase
     .from("pools")
-    .update(archived ? { is_archived: true, is_published: false, is_active: false } : { is_archived: false })
+    .update({
+      name: p.name,
+      short_description: p.shortDescription,
+      description: p.description,
+      highlights: p.highlights,
+      capacity_min: p.capacityMin,
+      capacity_max: p.capacityMax,
+      depth_label: p.depthLabel,
+      base_price: p.basePrice,
+      child_price: p.childPrice,
+      free_child_age: p.freeChildAge,
+      included_guests: p.includedGuests,
+      extra_guest_price: p.extraGuestPrice,
+      extra_hour_price: p.extraHourPrice,
+      max_extra_hours: p.maxExtraHours,
+      slot_interval_minutes: p.slotInterval,
+      check_in_time: p.checkIn,
+      check_out_time: p.checkOut,
+      max_nights: p.maxNights,
+      deposit_percent: p.depositPercent,
+      sort_order: p.sortOrder,
+      is_active: p.isActive,
+      is_published: p.isPublished,
+      ...(imageUrl ? { main_image_url: imageUrl } : {}),
+    })
     .eq("id", id);
   if (error) return { ok: false, message: parseDbError(error).message };
+  if (imageUrl) await removePublicImage(before.main_image_url as string | null);
+
+  const amenityIds = form.getAll("amenities").filter((v): v is string => typeof v === "string" && uuid.safeParse(v).success);
+  await supabase.from("pool_amenities").delete().eq("pool_id", id);
+  if (amenityIds.length) {
+    const { error: amenityError } = await supabase.from("pool_amenities").insert(amenityIds.map((a) => ({ pool_id: id, amenity_id: a })));
+    if (amenityError) return { ok: false, message: parseDbError(amenityError).message };
+  }
   refresh(id);
-  return { ok: true, message: archived ? "Pool archived. Existing bookings are kept." : "Pool restored. Publish it when ready." };
+  return { ok: true, message: "Facility saved. New prices apply to new bookings only." };
+}
+
+const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+export async function saveOperatingHours(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await actionUser("pools.manage"))) return DENIED;
+  const poolId = str(form, "poolId");
+  if (!uuid.safeParse(poolId).success) return { ok: false, message: "Invalid facility." };
+  const rows = Array.from({ length: 7 }, (_, d) => ({
+    pool_id: poolId,
+    day_of_week: d,
+    is_open: bool(form, `open_${d}`),
+    open_time: str(form, `from_${d}`).slice(0, 5),
+    close_time: str(form, `to_${d}`).slice(0, 5),
+  }));
+  if (rows.some((r) => !hhmm.test(r.open_time) || !hhmm.test(r.close_time))) return { ok: false, message: "Set an opening and closing time for every day, even closed ones." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("operating_hours").upsert(rows);
+  if (error) return { ok: false, message: parseDbError(error).message };
+  refresh(poolId);
+  return { ok: true, message: "Opening hours saved." };
 }
 
 export async function addPoolImage(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await actionUser("pools.manage"))) return DENIED;
   const poolId = str(form, "poolId");
-  if (!uuid.safeParse(poolId).success) return { ok: false, message: "Invalid pool." };
+  if (!uuid.safeParse(poolId).success) return { ok: false, message: "Invalid facility." };
   const file = form.get("image");
   if (!hasFile(file)) return { ok: false, message: "Choose an image.", errors: { image: "Choose an image." } };
   let url: string;
@@ -125,6 +149,24 @@ export async function addPoolImage(_prev: ActionState, form: FormData): Promise<
   return { ok: true, message: "Photo added." };
 }
 
+/** Makes a gallery photo the facility's main photo. The old main photo takes its place in the gallery. */
+export async function setCoverImage(_prev: ActionState, form: FormData): Promise<ActionState> {
+  if (!(await actionUser("pools.manage"))) return DENIED;
+  const id = str(form, "id");
+  if (!uuid.safeParse(id).success) return { ok: false, message: "Invalid photo." };
+  const supabase = await createClient();
+  const { data } = await supabase.from("pool_images").select("pool_id, image_url, pools(main_image_url)").eq("id", id).maybeSingle();
+  if (!data) return { ok: false, message: "That photo no longer exists." };
+  const old = (data.pools as unknown as { main_image_url: string | null } | null)?.main_image_url;
+  const { error } = await supabase.from("pools").update({ main_image_url: data.image_url }).eq("id", data.pool_id);
+  if (error) return { ok: false, message: parseDbError(error).message };
+  const swap = old ? supabase.from("pool_images").update({ image_url: old, caption: null }).eq("id", id) : supabase.from("pool_images").delete().eq("id", id);
+  const { error: swapError } = await swap;
+  if (swapError) return { ok: false, message: parseDbError(swapError).message };
+  refresh(data.pool_id as string);
+  return { ok: true, message: "Main photo changed." };
+}
+
 export async function removePoolImage(_prev: ActionState, form: FormData): Promise<ActionState> {
   if (!(await actionUser("pools.manage"))) return DENIED;
   const id = str(form, "id");
@@ -135,85 +177,6 @@ export async function removePoolImage(_prev: ActionState, form: FormData): Promi
   if (data) await removePublicImage(data.image_url as string);
   refresh(data?.pool_id as string | undefined);
   return { ok: true, message: "Photo removed." };
-}
-
-const ruleSchema = z.object({
-  name: z.string().trim().min(2, "Enter a name.").max(80),
-  poolId: z.union([uuid, z.literal("")]),
-  periodId: z.union([uuid, z.literal("")]),
-  days: z.array(z.coerce.number().int().min(0).max(6)),
-  startDate: z.string().refine((v) => v === "" || isIsoDate(v), "Invalid date."),
-  endDate: z.string().refine((v) => v === "" || isIsoDate(v), "Invalid date."),
-  holidaysOnly: z.boolean(),
-  price: pesoAmount({ allowZero: true }),
-  priority: z.coerce.number().int().min(0).max(1000),
-});
-
-export async function savePricingRule(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (!(await actionUser("pools.manage"))) return DENIED;
-  const id = str(form, "id");
-  const parsed = ruleSchema.safeParse({
-    name: str(form, "name"),
-    poolId: str(form, "poolId"),
-    periodId: str(form, "periodId"),
-    days: form.getAll("days").map(String),
-    startDate: str(form, "startDate"),
-    endDate: str(form, "endDate"),
-    holidaysOnly: bool(form, "holidaysOnly"),
-    price: str(form, "price"),
-    priority: str(form, "priority") || "10",
-  });
-  if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
-  const r = parsed.data;
-  if (r.startDate && r.endDate && r.endDate < r.startDate) return { ok: false, message: "End date must be after the start date.", errors: { endDate: "Must be after the start date." } };
-  const row = {
-    name: r.name,
-    pool_id: r.poolId || null,
-    period_id: r.periodId || null,
-    days_of_week: r.days.length ? r.days : null,
-    start_date: r.startDate || null,
-    end_date: r.endDate || null,
-    holidays_only: r.holidaysOnly,
-    price: r.price,
-    priority: r.priority,
-    is_active: true,
-  };
-  const supabase = await createClient();
-  const { error } = id && uuid.safeParse(id).success ? await supabase.from("pricing_rules").update(row).eq("id", id) : await supabase.from("pricing_rules").insert(row);
-  if (error) return { ok: false, message: parseDbError(error).message };
-  refresh(r.poolId || undefined);
-  revalidatePath("/admin/pools/rates");
-  return { ok: true, message: "Pricing rule saved." };
-}
-
-export async function deletePricingRule(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (!(await actionUser("pools.manage"))) return DENIED;
-  const id = str(form, "id");
-  if (!uuid.safeParse(id).success) return { ok: false, message: "Invalid rule." };
-  const supabase = await createClient();
-  const { error } = await supabase.from("pricing_rules").delete().eq("id", id);
-  if (error) return { ok: false, message: parseDbError(error).message };
-  refresh();
-  revalidatePath("/admin/pools/rates");
-  return { ok: true, message: "Pricing rule removed. Existing bookings keep their original price." };
-}
-
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM.");
-export async function savePeriod(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (!(await actionUser("pools.manage"))) return DENIED;
-  const id = str(form, "id");
-  const parsed = z
-    .object({ name: z.string().trim().min(2).max(60), kind: z.enum(["whole_day", "slot"]), start: time, end: time, sortOrder: z.coerce.number().int().min(0).max(99) })
-    .safeParse({ name: str(form, "name"), kind: str(form, "kind"), start: str(form, "start").slice(0, 5), end: str(form, "end").slice(0, 5), sortOrder: str(form, "sortOrder") || "0" });
-  if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
-  const p = parsed.data;
-  const row = { name: p.name, kind: p.kind, start_time: p.start, end_time: p.end, sort_order: p.sortOrder, is_active: bool(form, "isActive") };
-  const supabase = await createClient();
-  const { error } = id && uuid.safeParse(id).success ? await supabase.from("booking_periods").update(row).eq("id", id) : await supabase.from("booking_periods").insert(row);
-  if (error) return { ok: false, message: parseDbError(error).message };
-  revalidatePath("/admin/pools/rates");
-  refresh();
-  return { ok: true, message: "Booking period saved. Existing bookings keep their original times." };
 }
 
 export async function saveHoliday(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -238,46 +201,4 @@ export async function deleteHoliday(_prev: ActionState, form: FormData): Promise
   if (error) return { ok: false, message: parseDbError(error).message };
   revalidatePath("/admin/pools/rates");
   return { ok: true, message: "Holiday removed." };
-}
-
-export async function saveFacility(_prev: ActionState, form: FormData): Promise<ActionState> {
-  if (!(await actionUser("pools.manage"))) return DENIED;
-  const id = str(form, "id");
-  const parsed = z
-    .object({
-      name: z.string().trim().min(2, "Enter a name.").max(80),
-      kind: z.string().trim().min(2).max(40),
-      description: z.string().trim().max(1000),
-      capacity: z.union([z.literal(""), z.coerce.number().int().min(1).max(500)]),
-      quantity: z.coerce.number().int().min(0).max(500),
-      isFree: z.boolean(),
-      price: z.union([z.literal(""), pesoAmount({ allowZero: true })]),
-    })
-    .safeParse({
-      name: str(form, "name"),
-      kind: str(form, "kind") || "cottage",
-      description: str(form, "description"),
-      capacity: str(form, "capacity"),
-      quantity: str(form, "quantity") || "1",
-      isFree: bool(form, "isFree"),
-      price: str(form, "price"),
-    });
-  if (!parsed.success) return { ok: false, message: "Please check the highlighted fields.", errors: fieldErrors(parsed.error) };
-  const f = parsed.data;
-  const row = {
-    name: f.name,
-    kind: f.kind,
-    description: f.description,
-    capacity: f.capacity === "" ? null : f.capacity,
-    quantity: f.quantity,
-    is_free: f.isFree,
-    price: f.isFree || f.price === "" ? null : f.price,
-    is_active: bool(form, "isActive"),
-  };
-  const supabase = await createClient();
-  const { error } = id && uuid.safeParse(id).success ? await supabase.from("facilities").update(row).eq("id", id) : await supabase.from("facilities").insert(row);
-  if (error) return { ok: false, message: parseDbError(error).message };
-  revalidatePath("/admin/pools");
-  refresh();
-  return { ok: true, message: "Facility saved." };
 }

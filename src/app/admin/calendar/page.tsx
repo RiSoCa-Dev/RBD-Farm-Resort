@@ -12,15 +12,19 @@ import { BookingStatusBadge } from "@/components/shared/status-badge";
 import { CancelMaintenanceButton, MaintenanceDialog } from "@/components/admin/maintenance-dialog";
 import { addDays, addMonths, dayOfWeek, isIsoDate, monthGrid, resortToday, startOfMonth, toIsoDate } from "@/lib/dates";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { isBookable } from "@/lib/facilities";
 import { cn, firstParam } from "@/lib/utils";
 import type { BookingStatus } from "@/types";
 
-export const metadata: Metadata = { title: "Booking calendar" };
+export const metadata: Metadata = { title: "Calendar" };
 
 interface Ev {
   id: string;
   reference: string;
   booking_date: string;
+  end_date: string | null;
+  schedule_label: string | null;
+  contact_name: string | null;
   status: BookingStatus;
   guests: number;
   pool_id: string;
@@ -38,12 +42,12 @@ interface Mx {
 }
 
 const STATUS_DOT: Partial<Record<BookingStatus, string>> = {
-  confirmed: "bg-royal text-white",
+  confirmed: "bg-palm text-white",
   checked_in: "bg-success text-white",
   completed: "bg-slate/20 text-slate",
-  pending: "bg-sun-100 text-gold-700",
-  awaiting_payment: "bg-sun-100 text-gold-700",
-  payment_verification: "bg-sky-100 text-royal-700",
+  pending: "bg-champagne-100 text-bronze",
+  awaiting_payment: "bg-champagne-100 text-bronze",
+  payment_verification: "bg-aqua-100 text-palm-700",
 };
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -67,12 +71,13 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
 
   const supabase = await createClient();
-  const pools = (await getAllPools()).filter((p) => !p.is_archived);
+  const pools = (await getAllPools()).filter((p) => !p.is_archived && isBookable(p));
   let bq = supabase
     .from("bookings")
-    .select("id, reference, booking_date, status, guests, pool_id, customers(full_name), booking_periods(name)")
-    .gte("booking_date", from)
+    .select("id, reference, booking_date, end_date, schedule_label, contact_name, status, guests, pool_id, customers(full_name), booking_periods(name)")
     .lte("booking_date", to)
+    // Room stays cover every night up to check-out.
+    .or(`booking_date.gte.${from},end_date.gt.${from}`)
     .in("status", ["pending", "awaiting_payment", "payment_verification", "confirmed", "checked_in", "completed"])
     .order("start_at");
   if (poolFilter) bq = bq.eq("pool_id", poolFilter);
@@ -87,13 +92,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const [{ data: bookings }, { data: maint }] = await Promise.all([bq, mq]);
   const events = (bookings ?? []) as unknown as Ev[];
   const blocks = (maint ?? []) as Mx[];
-  const poolName = (id: string) => pools.find((p) => p.id === id)?.name ?? "Pool";
+  const poolName = (id: string) => pools.find((p) => p.id === id)?.name ?? "Facility";
   const activePools = poolFilter ? pools.filter((p) => p.id === poolFilter) : pools.filter((p) => p.is_active);
 
-  const eventsOn = (d: string) => events.filter((e) => e.booking_date === d);
+  const eventsOn = (d: string) => events.filter((e) => e.booking_date === d || (e.end_date !== null && e.booking_date < d && e.end_date > d));
+  const guestName = (e: Ev) => e.contact_name ?? e.customers?.full_name ?? "Guest";
+  const schedule = (e: Ev) => e.schedule_label ?? e.booking_periods?.name ?? "";
   const blocksOn = (d: string) =>
     blocks.filter((m) => toIsoDate(new Date(m.starts_at)) <= d && toIsoDate(new Date(new Date(m.ends_at).getTime() - 1)) >= d);
-  const fullyBooked = (d: string) => activePools.length > 0 && activePools.every((p) => eventsOn(d).some((e) => e.pool_id === p.id) || blocksOn(d).some((m) => m.pool_id === p.id));
 
   const step = (dir: number) => (view === "month" ? addMonths(anchor, dir) : addDays(anchor, dir * (view === "week" ? 7 : 1)));
   const link = (params: Record<string, string>) => {
@@ -110,14 +116,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        title="Booking calendar"
-        description="Reservations, maintenance and availability across all pools."
+        title="Calendar"
+        description="Bookings and blocked dates across the resort."
         actions={
           <>
             {user.permissions.has("maintenance.manage") ? <MaintenanceDialog pools={pools.map((p) => ({ id: p.id, name: p.name }))} defaultPool={poolFilter || undefined} defaultDate={anchor} /> : null}
             {user.permissions.has("bookings.manage") ? (
               <Button asChild variant="book">
-                <Link href={`/admin/bookings/new?date=${anchor >= today ? anchor : today}${poolFilter ? `&pool=${poolFilter}` : ""}`}><CalendarPlus /> New reservation</Link>
+                <Link href={`/admin/bookings/new?date=${anchor >= today ? anchor : today}${poolFilter ? `&pool=${poolFilter}` : ""}`}><CalendarPlus /> New booking</Link>
               </Button>
             ) : null}
           </>
@@ -126,24 +132,24 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
           <div className="flex items-center gap-2">
-            <Link href={link({ date: step(-1) })} className="grid size-9 place-items-center rounded-full border border-line hover:border-royal" aria-label="Previous"><ChevronLeft className="size-4" /></Link>
-            <Link href={link({ date: today })} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-royal">Today</Link>
-            <Link href={link({ date: step(1) })} className="grid size-9 place-items-center rounded-full border border-line hover:border-royal" aria-label="Next"><ChevronRight className="size-4" /></Link>
-            <h2 className="ml-2 font-sans text-lg font-semibold text-navy">{title}</h2>
+            <Link href={link({ date: step(-1) })} className="grid size-9 place-items-center rounded-full border border-line hover:border-palm" aria-label="Previous"><ChevronLeft className="size-4" /></Link>
+            <Link href={link({ date: today })} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold hover:border-palm">Today</Link>
+            <Link href={link({ date: step(1) })} className="grid size-9 place-items-center rounded-full border border-line hover:border-palm" aria-label="Next"><ChevronRight className="size-4" /></Link>
+            <h2 className="ml-2 font-sans text-lg font-semibold text-forest">{title}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <form className="flex gap-2">
               <input type="hidden" name="view" value={view} />
               <input type="hidden" name="date" value={anchor} />
-              <Select name="pool" defaultValue={poolFilter} aria-label="Filter by pool" className="h-9 w-44">
-                <option value="">All pools</option>
+              <Select name="pool" defaultValue={poolFilter} aria-label="Filter by facility" className="h-9 w-44">
+                <option value="">All facilities</option>
                 {pools.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
               <Button type="submit" size="sm" variant="outline">Filter</Button>
             </form>
             <div className="flex rounded-full bg-mist p-1" role="group" aria-label="View">
               {(["month", "week", "day"] as const).map((v) => (
-                <Link key={v} href={link({ view: v })} aria-current={view === v ? "true" : undefined} className={cn("rounded-full px-3 py-1 text-xs font-semibold capitalize", view === v ? "bg-white text-royal shadow-soft" : "text-slate")}>
+                <Link key={v} href={link({ view: v })} aria-current={view === v ? "true" : undefined} className={cn("rounded-full px-3 py-1 text-xs font-semibold capitalize", view === v ? "bg-white text-palm shadow-soft" : "text-slate")}>
                   {v}
                 </Link>
               ))}
@@ -161,12 +167,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                 const evs = eventsOn(date);
                 const bl = blocksOn(date);
                 return (
-                  <div key={date} className={cn("min-h-32 border-b border-r border-line/70 p-1.5", !inMonth && "bg-mist/60", date === today && "bg-sun-100/40")}>
+                  <div key={date} className={cn("min-h-32 border-b border-r border-line/70 p-1.5", !inMonth && "bg-mist/60", date === today && "bg-champagne-100/40")}>
                     <div className="mb-1 flex items-center justify-between">
-                      <Link href={link({ view: "day", date })} className={cn("grid size-7 place-items-center rounded-full text-xs font-semibold hover:bg-pale", date === today ? "bg-royal text-white hover:bg-royal" : inMonth ? "text-navy" : "text-slate/60")}>
+                      <Link href={link({ view: "day", date })} className={cn("grid size-7 place-items-center rounded-full text-xs font-semibold hover:bg-ivory", date === today ? "bg-palm text-white hover:bg-palm" : inMonth ? "text-forest" : "text-slate/60")}>
                         {Number(date.slice(8))}
                       </Link>
-                      {inMonth && fullyBooked(date) ? <span className="rounded-full bg-danger-50 px-1.5 text-[10px] font-bold text-danger">FULL</span> : null}
                     </div>
                     <ul className="space-y-1">
                       {bl.map((m) => (
@@ -176,12 +181,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       ))}
                       {evs.slice(0, 4).map((e) => (
                         <li key={e.id}>
-                          <Link href={`/admin/bookings/${e.id}`} className={cn("block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold", STATUS_DOT[e.status] ?? "bg-mist")} title={`${e.customers?.full_name} · ${e.booking_periods?.name}`}>
-                            {poolName(e.pool_id)} · {e.customers?.full_name}
+                          <Link href={`/admin/bookings/${e.id}`} className={cn("block truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold", STATUS_DOT[e.status] ?? "bg-mist")} title={`${guestName(e)} · ${schedule(e)}`}>
+                            {poolName(e.pool_id)} · {guestName(e)}
                           </Link>
                         </li>
                       ))}
-                      {evs.length > 4 ? <li><Link href={link({ view: "day", date })} className="text-[11px] font-semibold text-royal">+{evs.length - 4} more</Link></li> : null}
+                      {evs.length > 4 ? <li><Link href={link({ view: "day", date })} className="text-[11px] font-semibold text-palm">+{evs.length - 4} more</Link></li> : null}
                     </ul>
                   </div>
                 );
@@ -192,7 +197,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           <div className="overflow-x-auto">
             <div className="grid min-w-[900px] grid-cols-7">
               {Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((date) => (
-                <div key={date} className={cn("min-h-80 border-r border-line/70 p-2", date === today && "bg-sun-100/40")}>
+                <div key={date} className={cn("min-h-80 border-r border-line/70 p-2", date === today && "bg-champagne-100/40")}>
                   <Link href={link({ view: "day", date })} className="block text-center">
                     <span className="block text-xs font-semibold uppercase text-slate">{formatDate(date, "short")}</span>
                   </Link>
@@ -204,8 +209,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       <li key={e.id}>
                         <Link href={`/admin/bookings/${e.id}`} className={cn("block rounded-lg p-2 text-xs", STATUS_DOT[e.status] ?? "bg-mist")}>
                           <span className="block font-semibold">{poolName(e.pool_id)}</span>
-                          <span className="block truncate">{e.customers?.full_name}</span>
-                          <span className="block truncate opacity-80">{e.booking_periods?.name}</span>
+                          <span className="block truncate">{guestName(e)}</span>
+                          <span className="block truncate opacity-80">{schedule(e)}</span>
                         </Link>
                       </li>
                     ))}
@@ -222,31 +227,31 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               return (
                 <div key={p.id} className="rounded-2xl border border-line p-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-sans font-semibold text-navy">{p.name}</h3>
-                    {evs.length === 0 && bl.length === 0 ? <span className="text-xs font-semibold text-success">Available</span> : null}
+                    <h3 className="font-sans font-semibold text-forest">{p.name}</h3>
+                    {evs.length === 0 && bl.length === 0 ? <span className="text-xs font-semibold text-success">No bookings</span> : p.kind === "public_pool" ? <span className="text-xs font-semibold text-slate">{evs.reduce((n, e) => n + e.guests, 0)} guests</span> : null}
                   </div>
                   <ul className="mt-3 space-y-2">
                     {bl.map((m) => (
                       <li key={m.id} className="rounded-xl bg-mist p-3 text-sm">
-                        <p className="font-semibold text-navy"><Wrench className="mr-1 inline size-4" />{m.kind === "maintenance" ? "Maintenance" : "Blocked"}</p>
+                        <p className="font-semibold text-forest"><Wrench className="mr-1 inline size-4" />{m.kind === "maintenance" ? "Maintenance" : "Blocked"}</p>
                         <p className="text-xs text-slate">{formatDateTime(m.starts_at)} – {formatDateTime(m.ends_at)}</p>
                         <p className="mt-1 text-xs">{m.reason}</p>
                       </li>
                     ))}
                     {evs.map((e) => (
                       <li key={e.id}>
-                        <Link href={`/admin/bookings/${e.id}`} className="block rounded-xl border border-line p-3 hover:border-royal">
+                        <Link href={`/admin/bookings/${e.id}`} className="block rounded-xl border border-line p-3 hover:border-palm">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-navy">{e.customers?.full_name}</span>
+                            <span className="font-semibold text-forest">{guestName(e)}</span>
                             <BookingStatusBadge status={e.status} />
                           </div>
-                          <p className="text-xs text-slate">{e.reference} · {e.booking_periods?.name} · {e.guests} guests</p>
+                          <p className="text-xs text-slate">{e.reference} · {schedule(e)} · {e.guests} guests</p>
                         </Link>
                       </li>
                     ))}
                   </ul>
-                  {evs.length === 0 && bl.length === 0 && user.permissions.has("bookings.manage") && anchor >= today ? (
-                    <Link href={`/admin/bookings/new?pool=${p.id}&date=${anchor}`} className="mt-3 inline-block text-sm font-semibold text-royal hover:underline">+ Create reservation</Link>
+                  {user.permissions.has("bookings.manage") && anchor >= today ? (
+                    <Link href={`/admin/bookings/new?pool=${p.id}&date=${anchor}`} className="mt-3 inline-block text-sm font-semibold text-palm hover:underline">Add a booking</Link>
                   ) : null}
                 </div>
               );
@@ -254,9 +259,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         )}
         <ul className="flex flex-wrap gap-4 border-t border-line px-4 py-3 text-xs text-slate">
-          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-royal" />Confirmed</li>
-          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-sun-100 ring-1 ring-gold/40" />Pending / awaiting payment</li>
-          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-sky-100" />Payment verification</li>
+          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-palm" />Confirmed</li>
+          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-champagne-100 ring-1 ring-gold/40" />Pending / awaiting payment</li>
+          <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-aqua-100" />Payment verification</li>
           <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-success" />Checked in</li>
           <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-mist ring-1 ring-line" />Maintenance / blocked</li>
         </ul>
@@ -269,7 +274,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             {blocks.map((m) => (
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
                 <div>
-                  <p className="font-semibold text-navy">{poolName(m.pool_id)} · {m.kind === "maintenance" ? "Maintenance" : "Blocked"}</p>
+                  <p className="font-semibold text-forest">{poolName(m.pool_id)} · {m.kind === "maintenance" ? "Maintenance" : "Blocked"}</p>
                   <p className="text-xs text-slate">{formatDateTime(m.starts_at)} – {formatDateTime(m.ends_at)} · {m.reason}</p>
                   {m.conflict_resolution ? <p className="mt-1 text-xs text-warning">Conflict resolution: {m.conflict_resolution}</p> : null}
                 </div>

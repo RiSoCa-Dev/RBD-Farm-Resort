@@ -1,72 +1,55 @@
 import Link from "next/link";
-import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
-import type { PublicSettings } from "@/lib/settings";
 import { SocialLinks } from "@/components/public/social-links";
+import type { PublicSettings } from "@/lib/settings";
 
-export function SiteFooter({ settings }: { settings: PublicSettings }) {
-  const year = new Date().getFullYear();
+const LINKS = [
+  {
+    title: "The resort",
+    items: [["/explore", "Explore in 3D"], ["/facilities", "Facilities"], ["/gallery", "Gallery"], ["/contact", "Contact and location"]],
+  },
+  {
+    title: "Your visit",
+    items: [["/book", "Book your visit"], ["/my-bookings", "My bookings"], ["/how-to-book", "How booking works"], ["/policies", "Terms and cancellation"]],
+  },
+];
+
+export function SiteFooter({ settings: s }: { settings: PublicSettings }) {
   return (
-    <footer className="relative mt-24 bg-navy text-white/80">
-      <div className="absolute inset-x-0 -top-px h-10 -translate-y-full rotate-180 wave-divider" aria-hidden="true" />
-      <div className="container-page grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-4">
-          <Logo name={settings.name} logoUrl={settings.logoUrl} inverted />
-          {settings.footerText ? <p className="text-sm leading-relaxed">{settings.footerText}</p> : null}
-          <SocialLinks social={settings.social} inverted />
+    <footer className="no-print bg-midnight pb-[var(--nav-h)] text-ivory/75">
+      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr] lg:py-20">
+        <div className="max-w-xs space-y-5">
+          <Logo name={s.name} logoUrl={s.logoUrl} inverted />
+          <p className="font-display text-2xl leading-snug text-ivory">{s.tagline}</p>
+          <SocialLinks social={s.social} inverted />
         </div>
+        {LINKS.map((group) => (
+          <div key={group.title}>
+            <h2 className="text-lg text-champagne">{group.title}</h2>
+            <ul className="mt-2">
+              {group.items.map(([href, label]) => (
+                <li key={href}>
+                  <Link href={href} className="inline-flex min-h-11 items-center hover:text-ivory lg:min-h-9">{label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
         <div>
-          <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-sun">Explore</h3>
-          <ul className="mt-4 space-y-2 text-sm">
-            {[
-              ["/pools", "Our Pools"],
-              ["/amenities", "Amenities"],
-              ["/gallery", "Gallery"],
-              ["/how-to-book", "How to Book"],
-              ["/contact", "Contact"],
-            ].map(([href, label]) => (
-              <li key={href}>
-                <Link href={href} className="hover:text-white">
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-sun">Bookings</h3>
-          <ul className="mt-4 space-y-2 text-sm">
-            <li><Link href="/book" className="hover:text-white">Book a pool</Link></li>
-            <li><Link href="/track" className="hover:text-white">Track your booking</Link></li>
-            <li><Link href="/account" className="hover:text-white">My account</Link></li>
-            <li><Link href="/policies" className="hover:text-white">Terms &amp; cancellation policy</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-sun">Visit us</h3>
-          <ul className="mt-4 space-y-3 text-sm">
-            {settings.address ? (
-              <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-sun" />{settings.address}</li>
-            ) : null}
-            {settings.phone ? (
-              <li className="flex gap-2"><Phone className="mt-0.5 size-4 shrink-0 text-sun" /><a href={`tel:${settings.phone}`} className="hover:text-white">{settings.phone}</a></li>
-            ) : null}
-            {settings.email ? (
-              <li className="flex gap-2"><Mail className="mt-0.5 size-4 shrink-0 text-sun" /><a href={`mailto:${settings.email}`} className="hover:text-white">{settings.email}</a></li>
-            ) : null}
-            {settings.operatingHours ? (
-              <li className="flex gap-2"><Clock className="mt-0.5 size-4 shrink-0 text-sun" />{settings.operatingHours}</li>
-            ) : null}
-            {!settings.address && !settings.phone && !settings.email ? (
-              <li className="text-white/60">Contact details will be published soon.</li>
-            ) : null}
+          <h2 className="text-lg text-champagne">Find us</h2>
+          <ul className="mt-3 space-y-3">
+            {s.address ? <li>{s.address}</li> : null}
+            {s.phone ? <li><a href={`tel:${s.phone}`} className="hover:text-ivory">{s.phone}</a></li> : null}
+            {s.email ? <li><a href={`mailto:${s.email}`} className="break-words hover:text-ivory">{s.email}</a></li> : null}
+            {!s.address && !s.phone && !s.email ? <li>Our address and phone number will be posted here soon.</li> : null}
+            {s.operatingHours ? <li>{s.operatingHours}</li> : null}
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/10">
-        <div className="container-page flex flex-col gap-2 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} {settings.name}. All rights reserved.</p>
-          <Link href="/auth/login" className="hover:text-white">Staff sign in</Link>
+      <div className="border-t border-ivory/10">
+        <div className="container-page flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-5 text-sm text-ivory/60">
+          <p>© {new Date().getFullYear()} {s.name}</p>
+          <Link href="/auth/login?next=/admin" className="inline-flex min-h-11 items-center hover:text-ivory">Staff sign in</Link>
         </div>
       </div>
     </footer>

@@ -1,30 +1,22 @@
-import { CalendarDays, CheckCircle2, CreditCard, Search, Upload, Waves } from "lucide-react";
-
 const STEPS = [
-  { icon: Search, title: "Choose your pool", text: "Compare pools by size, capacity and price." },
-  { icon: CalendarDays, title: "Pick a date", text: "Check live availability and choose an open date and period." },
-  { icon: CreditCard, title: "Enter your details", text: "Tell us who's coming and choose how you'll pay." },
-  { icon: Upload, title: "Pay the reservation fee", text: "Send via GCash and upload your proof of payment." },
-  { icon: CheckCircle2, title: "Get confirmed", text: "We verify your payment and confirm your booking." },
-  { icon: Waves, title: "Enjoy your day", text: "Settle any balance at the resort and dive in." },
+  ["Pick a facility", "Swim, stay the night, or plan an event."],
+  ["Choose a date and time", "The calendar shows what is still open, live."],
+  ["Add your guests", "Your name and mobile number are enough. No account needed."],
+  ["Pay the deposit", "Send it by e-wallet or bank and upload the receipt, or ask to pay at the resort."],
+  ["Wait for our confirmation", "Our team checks the payment, then confirms your booking."],
+  ["Show your voucher", "We scan the QR code at the gate and you're in."],
 ];
 
 export function HowToBookSteps() {
   return (
-    <ol className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {STEPS.map((step, i) => (
-        <li key={step.title} className="relative rounded-[var(--radius-card)] border border-line bg-white p-6 shadow-soft">
-          <span className="absolute right-5 top-5 font-display text-4xl font-bold text-pale" aria-hidden="true">
-            {String(i + 1).padStart(2, "0")}
-          </span>
-          <div className="grid size-12 place-items-center rounded-2xl bg-royal text-white">
-            <step.icon className="size-6" aria-hidden="true" />
+    <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+      {STEPS.map(([title, text], i) => (
+        <li key={title} className="flex gap-5 border-t border-line py-6">
+          <span className="font-display text-3xl leading-none text-gold" aria-hidden="true">{i + 1}</span>
+          <div>
+            <h3 className="font-sans text-lg font-semibold text-forest">{title}</h3>
+            <p className="mt-1 leading-relaxed text-slate">{text}</p>
           </div>
-          <h3 className="mt-4 font-sans text-lg font-semibold text-navy">
-            <span className="sr-only">Step {i + 1}: </span>
-            {step.title}
-          </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate">{step.text}</p>
         </li>
       ))}
     </ol>

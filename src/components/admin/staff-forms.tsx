@@ -77,11 +77,11 @@ function RolesError() {
 function RoleChecks({ selected, allowSuper }: { selected: string[]; allowSuper: boolean }) {
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-semibold text-navy">Roles</legend>
+      <legend className="mb-1 text-sm font-semibold text-forest">Roles</legend>
       {ROLES.filter(([k]) => allowSuper || k !== "super_admin").map(([key, label, hint]) => (
         <label key={key} className="flex items-start gap-3 rounded-xl border border-line p-3 text-sm">
           <Checkbox name="roles" value={key} defaultChecked={selected.includes(key)} className="mt-0.5" />
-          <span><strong className="text-navy">{label}</strong><span className="block text-slate">{hint}</span></span>
+          <span><strong className="text-forest">{label}</strong><span className="block text-slate">{hint}</span></span>
         </label>
       ))}
       <RolesError />

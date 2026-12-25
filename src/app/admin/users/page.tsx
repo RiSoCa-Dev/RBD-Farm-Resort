@@ -57,7 +57,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
           <div className="flex gap-1">
             {[["staff", "Staff accounts"], ["all", "All accounts"]].map(([k, l]) => (
-              <Link key={k} href={`?view=${k}`} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", view === k ? "bg-navy text-white" : "text-slate hover:text-navy")}>{l}</Link>
+              <Link key={k} href={`?view=${k}`} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", view === k ? "bg-forest text-white" : "text-slate hover:text-forest")}>{l}</Link>
             ))}
           </div>
           <form className="flex gap-2" role="search">
@@ -82,7 +82,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 return (
                   <Tr key={p.id} className={p.is_active ? undefined : "opacity-60"}>
                     <Td>
-                      <p className="font-semibold text-navy">{p.full_name || "—"} {self ? <Badge tone="sky">You</Badge> : null}</p>
+                      <p className="font-semibold text-forest">{p.full_name || "—"} {self ? <Badge tone="sky">You</Badge> : null}</p>
                       <p className="text-xs text-slate">{p.email}</p>
                     </Td>
                     <Td>

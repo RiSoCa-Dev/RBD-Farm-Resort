@@ -19,6 +19,7 @@ export function InlineAction({
   confirm,
   className,
   ariaLabel,
+  disabled,
 }: {
   action: (prev: ActionState, form: FormData) => Promise<ActionState>;
   fields: Record<string, string>;
@@ -28,6 +29,7 @@ export function InlineAction({
   confirm?: { title: string; description: string; confirmLabel: string };
   className?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const hidden = Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
@@ -35,7 +37,7 @@ export function InlineAction({
     return (
       <ActionForm action={action} showMessage={false} className={className ?? "inline"}>
         {hidden}
-        <SubmitButton variant={variant} size={size} aria-label={ariaLabel}>{children}</SubmitButton>
+        <SubmitButton disabled={disabled} variant={variant} size={size} aria-label={ariaLabel}>{children}</SubmitButton>
       </ActionForm>
     );
   }

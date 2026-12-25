@@ -1,40 +1,44 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------
-   RBD Farms design tokens: Royal Blue + Sunny Gold + White
+   RBD Farm and Resort design tokens
+   Forest greens carry the interface, champagne marks the one main action,
+   aqua is reserved for water and availability.
    ------------------------------------------------------------------ */
 @theme {
-  --color-navy-950: #0b2440;
-  --color-navy-900: #0f3053;
-  --color-navy: #123b63;
-  --color-royal: #2478c5;
-  --color-royal-600: #1e67ab;
-  --color-royal-700: #19568f;
-  --color-sky: #4da3df;
-  --color-sky-100: #dcecfa;
-  --color-sun: #f5c542;
-  --color-sun-100: #fdf3d3;
-  --color-gold: #e7ad24;
-  --color-gold-700: #a8790c;
-  --color-pale: #eff6fc;
-  --color-mist: #f5f7fa;
-  --color-ink: #172b43;
-  --color-slate: #718096;
-  --color-line: #e2e8f0;
+  --color-midnight: #0a1713;
+  --color-forest-900: #0d2c23;
+  --color-forest: #123d30;
+  --color-palm: #1c5945;
+  --color-palm-600: #174c3b;
+  --color-palm-700: #123d30;
+  --color-aqua: #45c7cd;
+  --color-aqua-100: #dcf3f3;
+  --color-aqua-700: #14666b;
+  --color-champagne: #d9bd82;
+  --color-champagne-100: #f5edda;
+  --color-gold: #cba862;
+  --color-bronze: #7d6128;
+  --color-ivory: #f6f4ec;
+  --color-paper: #fbfaf5;
+  --color-mist: #f3f3ec;
+  --color-ink: #1b2a24;
+  --color-slate: #5d6b64;
+  --color-line: #e2e2d6;
 
-  --color-success: #15803d;
+  --color-success: #1f7a4d;
   --color-success-50: #ecfdf3;
   --color-warning: #b45309;
   --color-warning-50: #fff7e6;
   --color-danger: #c62828;
   --color-danger-50: #fdecec;
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-marcellus), ui-serif, Georgia, serif;
 
-  --radius-card: 1.25rem;
-  --shadow-soft: 0 1px 2px rgb(18 59 99 / 0.06), 0 8px 24px -12px rgb(18 59 99 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(18 59 99 / 0.06), 0 22px 48px -20px rgb(18 59 99 / 0.35);
+  --radius-card: 1.5rem;
+  --shadow-soft: 0 1px 2px rgb(10 23 19 / 0.05), 0 10px 28px -16px rgb(10 23 19 / 0.22);
+  --shadow-lift: 0 2px 6px rgb(10 23 19 / 0.06), 0 28px 60px -28px rgb(10 23 19 / 0.45);
 
   --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
   @keyframes fade-up {
@@ -45,24 +49,28 @@
 
 @layer base {
   html {
+    -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
   }
   body {
-    @apply bg-white text-ink antialiased;
+    @apply bg-paper text-ink antialiased;
     font-family: var(--font-sans);
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: -0.005em;
+    text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid var(--color-sky);
+    outline: 2px solid var(--color-aqua-700);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--color-sun);
-    color: var(--color-navy);
+    background: var(--color-champagne);
+    color: var(--color-forest);
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -78,15 +86,52 @@
     @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
   }
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-[0.2em] text-royal;
+    @apply text-xs font-semibold uppercase tracking-[0.18em] text-bronze;
   }
-  .wave-divider {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 60' preserveAspectRatio='none'%3E%3Cpath d='M0 30c120-20 240-20 360 0s240 20 360 0 240-20 360 0 240 20 360 0v30H0z' fill='%23ffffff'/%3E%3C/svg%3E");
-    background-size: 100% 100%;
+  /* Restrained glass: used only over the 3D scene and imagery. */
+  .glass {
+    background: rgb(10 23 19 / 0.52);
+    border: 1px solid rgb(246 244 236 / 0.16);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 18px 40px -20px rgb(0 0 0 / 0.6);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    backdrop-filter: blur(14px) saturate(1.15);
+    color: var(--color-ivory);
+  }
+  /* Floating name tags that follow each facility in the 3D view. */
+  .resort-tag {
+    @apply pointer-events-auto absolute left-0 top-0 flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold;
+    background: rgb(10 23 19 / 0.66);
+    border: 1px solid rgb(217 189 130 / 0.5);
+    color: var(--color-ivory);
+    transition: background-color 0.25s, color 0.25s, opacity 0.25s;
+    will-change: transform;
+  }
+  .resort-tag::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 1px;
+    height: 14px;
+    background: linear-gradient(var(--color-champagne), transparent);
+  }
+  .resort-tag:hover, .resort-tag[data-active] { background: var(--color-champagne); color: var(--color-midnight); }
+  .resort-tag[data-dim] { opacity: 0.55; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .skeleton {
+    @apply animate-pulse rounded-xl bg-line/70;
   }
 }
 
+/* The bottom navigation covers part of the screen on phones. */
+:root { --nav-h: 0px; }
+@media (max-width: 1023px) {
+  .has-bottom-nav { --nav-h: calc(4.25rem + env(safe-area-inset-bottom)); }
+}
+
 @media print {
+  .has-bottom-nav { --nav-h: 0px; }
   .no-print { display: none !important; }
   body { background: white; }
   .print-area { box-shadow: none !important; border: none !important; }

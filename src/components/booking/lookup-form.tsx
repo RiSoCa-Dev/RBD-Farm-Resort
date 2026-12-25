@@ -7,9 +7,9 @@ import { lookupBooking } from "@/server/actions/public";
 export function LookupForm({ reference }: { reference?: string }) {
   return (
     <ActionForm action={lookupBooking} className="grid gap-4">
-      <TextField name="reference" label="Booking reference" placeholder="RBD-AB12CD34" defaultValue={reference} autoCapitalize="characters" required />
-      <TextField name="email" label="Email used for the booking" type="email" autoComplete="email" required />
-      <SubmitButton pendingText="Searching…" className="w-full">
+      <TextField name="reference" label="Booking reference" placeholder="RBD-2026-000001" defaultValue={reference} autoCapitalize="characters" autoComplete="off" spellCheck={false} required />
+      <TextField name="code" label="Verification code" placeholder="A1B2C-3D4E5" autoCapitalize="characters" autoComplete="off" spellCheck={false} hint="It's on your voucher and in your confirmation email." required />
+      <SubmitButton pendingText="Searching" size="lg" className="w-full">
         <Search /> Find my booking
       </SubmitButton>
     </ActionForm>

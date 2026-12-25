@@ -52,11 +52,11 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
             <tbody>
               {employees.map((e) => (
                 <Tr key={e.id}>
-                  <Td className="font-semibold text-navy">{e.full_name}</Td>
+                  <Td className="font-semibold text-forest">{e.full_name}</Td>
                   <Td className="text-sm">{e.position}</Td>
                   <Td className="text-xs">
-                    {e.phone ? <a href={`tel:${e.phone}`} className="flex items-center gap-1 hover:text-royal"><Phone className="size-3" /> {e.phone}</a> : null}
-                    {e.email ? <a href={`mailto:${e.email}`} className="flex items-center gap-1 hover:text-royal"><Mail className="size-3" /> {e.email}</a> : null}
+                    {e.phone ? <a href={`tel:${e.phone}`} className="flex items-center gap-1 hover:text-palm"><Phone className="size-3" /> {e.phone}</a> : null}
+                    {e.email ? <a href={`mailto:${e.email}`} className="flex items-center gap-1 hover:text-palm"><Mail className="size-3" /> {e.email}</a> : null}
                   </Td>
                   <Td className="text-xs">{e.date_hired ? formatDate(e.date_hired) : "—"}</Td>
                   <Td><Badge tone={STATUS[e.employment_status]?.[1] ?? "slate"}>{STATUS[e.employment_status]?.[0] ?? e.employment_status}</Badge></Td>

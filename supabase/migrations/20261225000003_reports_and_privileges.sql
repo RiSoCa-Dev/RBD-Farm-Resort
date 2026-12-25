@@ -113,8 +113,9 @@ begin
     'occupancy', (select coalesce(jsonb_agg(jsonb_build_object('pool', p.name, 'booked_days', o.booked, 'days', v_days,
                     'rate', round(o.booked::numeric * 100 / v_days, 1)) order by p.sort_order, p.name), '[]'::jsonb)
                   from public.pools p
-                  cross join lateral (select count(distinct b.booking_date) as booked from public.bookings b
-                    where b.pool_id = p.id and b.booking_date between p_from and p_to
+                  cross join lateral (select count(distinct d) as booked from public.bookings b
+                    cross join lateral generate_series(b.booking_date, greatest(b.booking_date, coalesce(b.end_date - 1, b.booking_date)), interval '1 day') d
+                    where b.pool_id = p.id and d::date between p_from and p_to
                       and b.status in ('confirmed', 'checked_in', 'completed')) o
                   where p.is_active and not p.is_archived and p.kind not in ('fishpond', 'parking')),
     'booking_trend', (select coalesce(jsonb_agg(jsonb_build_object('date', d::date,
@@ -209,6 +210,51 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+-- Payments reported by a gateway webhook. Server only: the route checks the
+-- signature first. A repeated event id is ignored.
+-- ---------------------------------------------------------------------
+create or replace function public.record_gateway_payment(
+  p_provider text, p_event_id text, p_event_type text, p_payload jsonb,
+  p_reference text, p_amount numeric, p_method public.payment_method, p_external_reference text
+) returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_booking public.bookings%rowtype;
+  v_payment uuid;
+  v_ref text;
+  v_before public.booking_status;
+begin
+  insert into public.payment_events (provider, event_id, event_type, payload)
+  values (p_provider, p_event_id, p_event_type, coalesce(p_payload, '{}'::jsonb))
+  on conflict (provider, event_id) do nothing;
+  if not found then
+    return jsonb_build_object('result', 'duplicate');
+  end if;
+  select * into v_booking from public.bookings where reference = p_reference for update;
+  v_before := v_booking.status;
+  -- Money that can't be matched is never dropped silently: staff are told to look at the gateway.
+  if v_booking.id is null or p_amount is null or p_amount <= 0
+     or v_booking.status not in ('pending', 'awaiting_payment', 'payment_verification', 'confirmed', 'checked_in', 'completed')
+     or p_amount > v_booking.total_amount - public.booking_net_paid(v_booking.id) then
+    perform public.notify_staff('payment.unmatched', 'Online payment needs review',
+      initcap(p_provider) || ' payment ' || coalesce(p_external_reference, p_event_id) || ' could not be applied to ' || coalesce(p_reference, 'a booking'),
+      case when v_booking.id is null then '/admin/payments' else '/admin/bookings/' || v_booking.id end, v_booking.id, 'payments.view');
+    return jsonb_build_object('result', 'review');
+  end if;
+  v_ref := 'PAY-' || public.random_code(8);
+  insert into public.payments (reference, booking_id, amount, method, kind, status, external_reference, notes, submitted_by_customer, verified_at)
+  values (v_ref, v_booking.id, p_amount, p_method, 'partial', 'verified', left(p_external_reference, 80), 'Paid online through ' || p_provider, true, now())
+  returning id into v_payment;
+  perform public._issue_receipt(v_payment);
+  perform public._reconcile_booking_after_payment(v_booking.id);
+  perform public.log_audit('payment.recorded', 'payments', v_payment::text, 'Online payment ' || v_ref || ' for ' || v_booking.reference,
+    jsonb_build_object('amount', p_amount, 'method', p_method, 'provider', p_provider, 'event', p_event_id));
+  perform public.notify_staff('payment.verified', 'Online payment received: ' || v_booking.reference,
+    'PHP ' || to_char(p_amount, 'FM999,999,990.00'), '/admin/bookings/' || v_booking.id, v_booking.id, 'bookings.view');
+  return jsonb_build_object('result', 'recorded', 'booking_id', v_booking.id,
+    'confirmed', v_before <> 'confirmed' and (select status from public.bookings where id = v_booking.id) = 'confirmed');
+end $$;
+
+-- ---------------------------------------------------------------------
 -- Function privileges: everything new is private, then granted on purpose
 -- ---------------------------------------------------------------------
 do $$
@@ -219,9 +265,9 @@ begin
     where n.nspname = 'public' and p.proname in (
       '_day_window', '_is_blocked', '_is_taken', '_guests_booked', '_unit_rate', '_item', '_resolve_reservation', '_assert_slot_free',
       '_require_visible_facility', '_start_slots', '_sessions', '_next_reference', '_clean_selection', '_guest_booking_id', '_set_booking_status',
-      'access_code_for', 'audit_operating_hours', 'booking_transition_allowed', 'claim_reminders', 'create_reservation', 'update_reservation', 'quote_reservation',
+      'access_code_for', '_token_for', 'audit_operating_hours', 'booking_transition_allowed', 'claim_reminders', 'create_reservation', 'update_reservation', 'quote_reservation',
       'get_facility_calendar', 'get_day_options', 'get_guest_booking', 'guest_request_cancellation', 'reissue_guest_access',
-      'lookup_checkin', 'change_booking_status', 'facility_snapshot')
+      'lookup_checkin', 'change_booking_status', 'facility_snapshot', 'record_gateway_payment')
   loop
     execute format('revoke execute on function %s from public, anon, authenticated', f.sig);
     execute format('grant execute on function %s to service_role', f.sig);
@@ -230,8 +276,8 @@ end $$;
 
 grant execute on function
   public.get_facility_calendar(uuid, date, date, boolean),
-  public.get_day_options(uuid, date, integer, boolean),
-  public.quote_reservation(uuid, jsonb, boolean),
+  public.get_day_options(uuid, date, integer, boolean, uuid),
+  public.quote_reservation(uuid, jsonb, boolean, uuid),
   public.create_reservation(uuid, jsonb, jsonb, jsonb, public.payment_method, uuid, public.booking_source),
   public.get_guest_booking(text, text, text, text),
   public.guest_request_cancellation(text, text, text, text, text)

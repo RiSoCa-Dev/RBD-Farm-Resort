@@ -174,3 +174,42 @@ begin
   perform tests.assert(public.get_guest_booking(r ->> 'reference', null, null, l ->> 'access_code') ->> 'reference' = r ->> 'reference', 'new code works');
   reset role;
 end $$;
+
+-- Editing a booking: its own slot counts as free for staff only.
+-- Gateway payments: server only, applied once, never above the balance.
+do $$
+declare
+  v_pool uuid := tests.facility('private-pool');
+  v_pack uuid;
+  v_date date := public.resort_today() + 40;
+  v_sel jsonb;
+  r jsonb;
+  g jsonb;
+  v_id uuid;
+begin
+  select id into v_pack from public.price_packages where pool_id = v_pool and is_active order by sort_order limit 1;
+  v_sel := jsonb_build_object('date', v_date, 'package_id', v_pack, 'start_time', '09:00', 'adults', 4);
+  r := public.create_reservation(v_pool, v_sel, '{"full_name":"Gateway Guest","mobile":"09171234567","email":"gateway@test.local"}');
+  v_id := (r ->> 'id')::uuid;
+
+  perform tests.claims('manager@test.local');
+  set local role authenticated;
+  perform tests.assert(not (public.quote_reservation(v_pool, v_sel, true) ->> 'available')::boolean, 'slot is taken');
+  perform tests.assert((public.quote_reservation(v_pool, v_sel, true, v_id) ->> 'available')::boolean, 'own slot is free while editing');
+  perform tests.expect_error($q$select public.record_gateway_payment('paymongo', 'evt_x', 'checkout_session.payment.paid', '{}', 'RBD-2026-000001', 1, 'gcash', 'pay_x')$q$, '%permission denied%');
+  reset role;
+  perform tests.anon_claims();
+  set local role anon;
+  perform tests.assert(not (public.quote_reservation(v_pool, v_sel, false, v_id) ->> 'available')::boolean, 'guests cannot exclude a booking');
+  reset role;
+
+  set local role service_role;
+  g := public.record_gateway_payment('paymongo', 'evt_1', 'checkout_session.payment.paid', '{}', r ->> 'reference', (r ->> 'reservation_fee')::numeric, 'gcash', 'pay_1');
+  perform tests.assert(g ->> 'result' = 'recorded' and (g ->> 'confirmed')::boolean, 'gateway deposit confirms');
+  g := public.record_gateway_payment('paymongo', 'evt_1', 'checkout_session.payment.paid', '{}', r ->> 'reference', (r ->> 'reservation_fee')::numeric, 'gcash', 'pay_1');
+  perform tests.assert(g ->> 'result' = 'duplicate', 'repeat event ignored');
+  g := public.record_gateway_payment('paymongo', 'evt_2', 'checkout_session.payment.paid', '{}', r ->> 'reference', 999999, 'gcash', 'pay_2');
+  perform tests.assert(g ->> 'result' = 'review', 'overpayment goes to staff');
+  reset role;
+  perform tests.assert((select count(*) from public.payments where booking_id = v_id) = 1, 'one payment recorded');
+end $$;
